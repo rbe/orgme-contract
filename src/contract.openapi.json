@@ -1,0 +1,106 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OrgMe subsystem contract",
+    "version": "1",
+    "description": "The routes and bodies that every OrgMe subsystem has (docs/adr/ADR-0001.md). A subsystem copies these into its own shared/openapi.json and adds its own routes."
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Name, version, and contract version of the subsystem",
+        "responses": {
+          "200": {
+            "description": "The subsystem runs.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Health" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "State, progress, and result of one job",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state of the job.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/JobState" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "No job has this id.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token of the file that ORGME_TOKEN_FILE names."
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "The header Authorization: Bearer <token> is missing or wrong.",
+        "headers": {
+          "WWW-Authenticate": { "schema": { "type": "string", "const": "Bearer" } }
+        },
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+        }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": ["name", "version", "contract"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "version": { "type": "string", "minLength": 1 },
+          "contract": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string", "minLength": 1 }
+        }
+      },
+      "JobStarted": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 }
+        }
+      },
+      "JobState": {
+        "type": "object",
+        "required": ["id", "state", "progress", "result", "error"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "state": { "type": "string", "enum": ["queued", "running", "done", "failed"] },
+          "progress": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "result": {},
+          "error": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
