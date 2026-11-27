@@ -1,7 +1,7 @@
 ---
 id: H-2026-11-27-common-contract
 title: Common contract of an OrgMe subsystem
-status: open
+status: closed
 adrs: [ADR-0001]
 skills: [r-plan, r-develop, r-review, r-record, r-node, r-api-design, r-security]
 roadmap: []
@@ -31,8 +31,8 @@ Out of scope: the token code in each subsystem, the forwarding route of OrgMe (W
 
 ## Review
 
-Not invoked yet.
+`make gates TOOLS=host` passed: 24 of 24 tests, 87% diff coverage. Not run: Podman mode, because the container has no Podman. CI failed on the Actions storage quota (W-7 of rbe/finanzdesk). The check found 2 breaks each in `rbe/dashboard`, `rbe/ernaehrung`, and `rbe/reelbox`, and 12 in `rbe/erechnung`.
 
 ## Release
 
-Not invoked yet.
+The owner merged [PR 1](https://github.com/rbe/orgme-contract/pull/1) on 2026-11-27. No tag is set yet.
