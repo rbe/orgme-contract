@@ -1,0 +1,32 @@
+name: orgme-contract
+version: 0.1.0
+targets:
+  - claude
+dependencies:
+  apm:
+    - git: rbe/ralfskills
+      ref: v0.9.0
+      skills:
+        - r-plan
+        - r-develop
+        - r-review
+        - r-release
+        - r-record
+        - r-project-report
+        - r-project-setup
+        - r-github-pipeline
+        - r-migrate-docs
+        - r-node
+        - r-shell
+        - r-security
+        - r-api-design
+        - r-ux-ui-design
+        - r-component-upgrade
+        - r-observability
+        - r-performance
+        - r-skills-review
+        - r-onboard
+        - r-system-state-report
+        - r-board-merge-report
+        - r-board-merge
+        - r-privacy

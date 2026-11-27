@@ -1,0 +1,53 @@
+{
+  "name": "@rbe/orgme-contract",
+  "version": "0.1.0",
+  "description": "Common contract of OrgMe subsystems: the shapes of health, jobs, errors, token file, ports, and UI packages, and the check of a shared/openapi.json.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rbe/orgme-contract.git"
+  },
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "bin": {
+    "orgme-contract-check": "./bin/orgme-contract-check.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./check": "./src/check.mjs",
+    "./contract.openapi.json": "./src/contract.openapi.json"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.14",
+    "@vitest/coverage-v8": "^5.1.1",
+    "eslint": "^9.39.4",
+    "globals": "^17.4.0",
+    "prettier": "^3.5.3",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.58.1",
+    "vitest": "^5.1.1"
+  }
+}

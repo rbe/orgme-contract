@@ -1,0 +1,20 @@
+node_modules
+dist
+build
+type-stage
+ci-artifacts
+release
+*-image.tar
+
+.idea/
+
+.DS_Store
+*.local
+
+
+# APM dependencies
+apm_modules/
+build/
+docs/adr/index.toon
+docs/skill-index.toon
+coverage/

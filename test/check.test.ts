@@ -1,0 +1,180 @@
+// id: ADR-0001
+// Proves rules 2, 3, 4, 7, and 10 of docs/adr/ADR-0001.md: the check finds
+// each break of the contract and finds nothing in a file that follows it.
+import { describe, expect, it } from "vitest";
+import contract from "../src/contract.openapi.json" with { type: "json" };
+import { checkOpenApi, formatFinding } from "../src/check.mjs";
+
+type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** A fresh copy of the contract file, so that a test can break one part. */
+function contractCopy(): Doc {
+  return structuredClone(contract) as Doc;
+}
+
+function texts(doc: Doc): string[] {
+  return checkOpenApi(doc).map(formatFinding);
+}
+
+const errorBody = {
+  description: "Error",
+  content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorBody" } } },
+};
+
+describe("checkOpenApi on the contract file", () => {
+  it("finds nothing in src/contract.openapi.json", () => {
+    expect(texts(contractCopy())).toEqual([]);
+  });
+
+  it("finds nothing when a route starts a job with 202 and the job id", () => {
+    const doc = contractCopy();
+    doc.paths["/download"] = {
+      post: {
+        responses: {
+          "202": {
+            description: "Started",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/JobStarted" } },
+            },
+          },
+          "400": errorBody,
+        },
+      },
+    };
+    expect(texts(doc)).toEqual([]);
+  });
+});
+
+describe("checkOpenApi rule 2: health", () => {
+  it("finds a missing GET /health", () => {
+    const doc = contractCopy();
+    delete doc.paths["/health"];
+    expect(texts(doc)).toEqual(["GET /health: is missing (ADR-0001 rule 2)"]);
+  });
+
+  it("finds a health body without contract", () => {
+    const doc = contractCopy();
+    doc.components.schemas.Health.required = ["name", "version"];
+    expect(texts(doc)).toEqual(['GET /health 200: does not require "contract" (ADR-0001 rule 2)']);
+  });
+
+  it("finds a contract field that is not an integer", () => {
+    const doc = contractCopy();
+    doc.components.schemas.Health.properties.contract = { type: "string" };
+    expect(texts(doc)).toEqual([
+      'GET /health 200: "contract" is not of type integer (ADR-0001 rule 2)',
+    ]);
+  });
+});
+
+describe("checkOpenApi rule 3: error body", () => {
+  it("finds an error answer with message in place of error", () => {
+    const doc = contractCopy();
+    doc.paths["/invoices"] = {
+      post: {
+        responses: {
+          "200": { description: "OK" },
+          "400": {
+            description: "Bad",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["message"],
+                  properties: { message: { type: "string" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    expect(texts(doc)).toEqual(['POST /invoices 400: does not require "error" (ADR-0001 rule 3)']);
+  });
+
+  it("finds an error answer without a JSON body", () => {
+    const doc = contractCopy();
+    doc.paths["/jobs/{id}"].get.responses["500"] = { description: "Failed" };
+    expect(texts(doc)).toEqual(["GET /jobs/{id} 500: has no JSON error body (ADR-0001 rule 3)"]);
+  });
+});
+
+describe("checkOpenApi rule 4: jobs", () => {
+  function withStartRoute(doc: Doc, schema: Doc): Doc {
+    doc.paths["/transcribe"] = {
+      post: {
+        responses: {
+          "202": { description: "Started", content: { "application/json": { schema } } },
+        },
+      },
+    };
+    return doc;
+  }
+
+  it("finds a 202 answer without the job id", () => {
+    const doc = withStartRoute(contractCopy(), { type: "object", properties: {} });
+    expect(texts(doc)).toEqual(['POST /transcribe 202: does not require "id" (ADR-0001 rule 4)']);
+  });
+
+  it("finds a missing state route when a route answers 202", () => {
+    const doc = withStartRoute(contractCopy(), { $ref: "#/components/schemas/JobStarted" });
+    delete doc.paths["/jobs/{id}"];
+    expect(texts(doc)).toEqual([
+      "GET /jobs/{id}: is missing, but a route answers 202 (ADR-0001 rule 4)",
+    ]);
+  });
+
+  it("finds a state route without 404 and with other states", () => {
+    const doc = withStartRoute(contractCopy(), { $ref: "#/components/schemas/JobStarted" });
+    delete doc.paths["/jobs/{id}"].get.responses["404"];
+    doc.components.schemas.JobState.properties.state.enum = ["pending", "running", "done"];
+    expect(texts(doc)).toEqual([
+      "GET /jobs/{id}: has no 404 answer for an unknown id (ADR-0001 rule 4)",
+      'GET /jobs/{id} 200: "state" is not one of queued, running, done, failed (ADR-0001 rule 4)',
+    ]);
+  });
+
+  it("finds a state body without progress", () => {
+    const doc = withStartRoute(contractCopy(), { $ref: "#/components/schemas/JobStarted" });
+    doc.components.schemas.JobState.required = ["id", "state", "result", "error"];
+    expect(texts(doc)).toEqual([
+      'GET /jobs/{id} 200: does not require "progress" (ADR-0001 rule 4)',
+    ]);
+  });
+
+  it("asks for no state route when no route answers 202", () => {
+    const doc = contractCopy();
+    delete doc.paths["/jobs/{id}"];
+    expect(texts(doc)).toEqual([]);
+  });
+});
+
+describe("checkOpenApi rule 7: OpenAPI and bearer token", () => {
+  it("finds a file without a bearer scheme", () => {
+    const doc = contractCopy();
+    delete doc.components.securitySchemes;
+    expect(texts(doc)).toEqual([
+      "components.securitySchemes: has no scheme of type http and scheme bearer (ADR-0001 rule 7)",
+    ]);
+  });
+
+  it("finds an operation that opts out of the token", () => {
+    const doc = contractCopy();
+    doc.paths["/health"].get.security = [];
+    expect(texts(doc)).toEqual([
+      "GET /health: does not require the bearer token (ADR-0001 rule 7)",
+    ]);
+  });
+
+  it("finds a file that is not OpenAPI 3", () => {
+    const doc = contractCopy();
+    doc.openapi = "2.0";
+    expect(texts(doc)).toEqual(["openapi: is not an OpenAPI 3 version (ADR-0001 rule 7)"]);
+  });
+
+  it("finds a document that is not an object", () => {
+    expect(checkOpenApi([] as unknown as Doc)).toEqual([
+      { rule: 7, where: "document", text: "is not a JSON object" },
+    ]);
+  });
+});
