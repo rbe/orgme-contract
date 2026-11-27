@@ -24,7 +24,7 @@
     "src"
   ],
   "scripts": {
-    "build": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.consumer.json",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",
