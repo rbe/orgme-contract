@@ -24,4 +24,4 @@ The defect showed in rbe/finanzdesk at the start of W-30, so the work started at
 
 ## Release
 
-Merged through a pull request into `main`, before the tag `v0.1.0`.
+Merged as PR 3 on 2026-11-28. The owner had set the tag `v0.1.0` on commit `996f91b` before the merge, so `v0.1.0` does not hold this fix. PR 4 raises the version to `0.1.1`, and the tag `v0.1.1` holds the fix.

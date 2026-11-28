@@ -13,7 +13,7 @@ The common contract of every OrgMe subsystem. A subsystem is a program in its ow
 ## Use
 
 ```sh
-npm install github:rbe/orgme-contract#v0.1.0
+npm install github:rbe/orgme-contract#v0.1.1
 npx orgme-contract-check shared/openapi.json
 ```
 
@@ -23,7 +23,7 @@ A repository without Node runs the check in the Node image:
 
 ```sh
 podman run --rm -v "$PWD":/work:Z -w /work docker.io/library/node:24-bookworm-slim \
-  npx --yes github:rbe/orgme-contract#v0.1.0 shared/openapi.json
+  npx --yes github:rbe/orgme-contract#v0.1.1 shared/openapi.json
 ```
 
 ```ts
