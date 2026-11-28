@@ -1,6 +1,6 @@
 {
   "name": "@rbe/orgme-contract",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Common contract of OrgMe subsystems: the shapes of health, jobs, errors, token file, ports, and UI packages, and the check of a shared/openapi.json.",
   "type": "module",
   "license": "UNLICENSED",
