@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OrgMe subsystem contract",
-    "version": "1",
+    "version": "2",
     "description": "The routes and bodies that every OrgMe subsystem has (docs/adr/ADR-0001.md). A subsystem copies these into its own shared/openapi.json and adds its own routes."
   },
   "security": [{ "bearerAuth": [] }],

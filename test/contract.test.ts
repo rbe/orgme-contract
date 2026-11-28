@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 1, 4, 5, 6, and 8 of docs/adr/ADR-0001.md: the TypeScript
+// Proves rules 1, 4, 5, 6, 8, and 12 of docs/adr/ADR-0001.md: the TypeScript
 // constants match the ADR and the OpenAPI file.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -7,14 +7,15 @@ import {
   CONTRACT_VERSION,
   JOB_STATES,
   ORGME_PORTS,
+  SUBSYSTEM_DIR_VARIABLE,
   SUBSYSTEM_PORTS,
   TOKEN_FILE_NAME,
   TOKEN_FILE_VARIABLE,
 } from "../src/index.ts";
 
 describe("contract constants", () => {
-  it("has contract version 1 in TypeScript and in the OpenAPI file", () => {
-    expect(CONTRACT_VERSION).toBe(1);
+  it("has contract version 2 in TypeScript and in the OpenAPI file", () => {
+    expect(CONTRACT_VERSION).toBe(2);
     expect(contract.info.version).toBe(String(CONTRACT_VERSION));
   });
 
@@ -25,6 +26,11 @@ describe("contract constants", () => {
   it("names the token file variable and file", () => {
     expect(TOKEN_FILE_VARIABLE).toBe("ORGME_TOKEN_FILE");
     expect(TOKEN_FILE_NAME).toBe("token");
+  });
+
+  it("names the data folder variable of the pod apart from the OrgMe data root", () => {
+    expect(SUBSYSTEM_DIR_VARIABLE).toBe("ORGME_SUBSYSTEM_DIR");
+    expect(SUBSYSTEM_DIR_VARIABLE).not.toBe("ORGME_DATADIR");
   });
 
   it("gives each subsystem and OrgMe a port of its own", () => {
