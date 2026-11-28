@@ -2,7 +2,7 @@
 // src/contract.openapi.json holds the same shapes as OpenAPI.
 
 /** Rule 1. */
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 /** Rule 2: the body of GET /health. */
 export interface Health {
@@ -39,6 +39,9 @@ export interface JobState<Result = unknown> {
 
 /** Rule 5: the variable that names the token file. */
 export const TOKEN_FILE_VARIABLE = "ORGME_TOKEN_FILE";
+
+/** Rule 12: the variable that names the data folder of a subsystem in the pod. */
+export const SUBSYSTEM_DIR_VARIABLE = "ORGME_SUBSYSTEM_DIR";
 
 /** Rule 6: the name of the token file in the data folder of a subsystem. */
 export const TOKEN_FILE_NAME = "token";
