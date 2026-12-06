@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,10 @@ changed_tests = load("changed_tests", HERE / "changed_tests.py")
 node_cover_map = load("node_cover_map", HERE / "node_cover_map.py")
 jacoco_cover_map = load("jacoco_cover_map", HERE / "jacoco_cover_map.py")
 go_cover_map = load("go_cover_map", HERE / "go_cover_map.py")
+shell_cover_map = load("shell_cover_map", HERE / "shell_cover_map.py")
+pytest_cover = load("pytest_cover", HERE / "pytest_cover.py")
+jacoco_repo_paths = load("jacoco_repo_paths", HERE / "jacoco_repo_paths.py")
+jacoco_summary = load("jacoco_summary", HERE / "jacoco_summary.py")
 skill_index = load("skill_index", ROOT / "skills/r-record/scripts/skill_index.py")
 
 
@@ -408,6 +413,128 @@ class ChangedTestsTest(unittest.TestCase):
             self.assertEqual(named["internal/fmt/fmt_test.go"], "D-1")
             self.assertIsNone(named["internal/ui/ui_test.go"])
 
+    def test_a_bats_file_covers_the_scripts_its_tests_ran(self):
+        """id: R-164"""
+        report = (
+            '<?xml version="1.0" ?>\n<coverage><packages><package name="bats">'
+            "<classes>{classes}</classes></package></packages></coverage>\n"
+        )
+        script = '<class name="{name}" filename="{path}"><lines>{lines}</lines></class>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tool", "#!/bin/bash\n")
+            write(root, "lib/helper.sh", "#!/bin/bash\n")
+            write(root, "tests/tool.bats", "# id: D-1\n")
+            write(root, "tests/deep/helper.bats", "# id: D-1\n")
+            kcov = root / "build/coverage/kcov"
+            write(
+                kcov,
+                "tests_tool.bats/bats.abc/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="tool",
+                        path="/work/tool",
+                        lines='<line number="2" hits="3"/><line number="5" hits="0"/>',
+                    )
+                    + script.format(
+                        name="elsewhere",
+                        path="/usr/lib/elsewhere.sh",
+                        lines='<line number="1" hits="1"/>',
+                    )
+                ),
+            )
+            write(
+                kcov,
+                "tests_deep_helper.bats/bats.def/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="tool",
+                        path=f"{root.as_posix()}/tool",
+                        lines='<line number="2" hits="0"/><line number="5" hits="2"/>',
+                    )
+                    + script.format(
+                        name="helper",
+                        path="/work/lib/helper.sh",
+                        lines='<line number="1" hits="0"/>',
+                    )
+                ),
+            )
+            write(
+                kcov,
+                "tests_tool.bats/kcov-merged/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="merged",
+                        path="/work/merged.sh",
+                        lines='<line number="1" hits="9"/>',
+                    )
+                ),
+            )
+            by_test, lines = shell_cover_map.covered(kcov, root)
+            self.assertEqual(
+                by_test,
+                {
+                    "tests/tool.bats": {"tool", "tests/tool.bats"},
+                    "tests/deep/helper.bats": {"tool", "tests/deep/helper.bats"},
+                },
+            )
+            self.assertEqual(lines["tool"], {2: 3, 5: 2})
+            self.assertEqual(lines["lib/helper.sh"], {1: 0})
+            self.assertNotIn("merged", lines)
+            self.assertNotIn("/usr/lib/elsewhere.sh", lines)
+            xml = shell_cover_map.cobertura(lines)
+            self.assertIn('filename="lib/helper.sh"', xml)
+            self.assertIn('<line number="5" hits="2"/>', xml)
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 0)
+                shutil.rmtree(kcov)
+                errors = io.StringIO()
+                with redirect_stderr(errors):
+                    self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 1)
+            finally:
+                os.chdir(previous)
+            self.assertIn("no kcov report", errors.getvalue())
+            self.assertTrue((root / "build/coverage/coverage.xml").is_file())
+            chosen = select_tests.select(
+                ["tool"], json.loads((root / "build/coverage/covered.json").read_text())
+            )
+            self.assertEqual(chosen, ["tests/deep/helper.bats", "tests/tool.bats"])
+
+    def test_a_bats_run_that_ran_no_script_fails_the_map(self):
+        """id: R-164"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/tool.bats", "# id: D-1\n")
+            write(
+                root,
+                "build/coverage/kcov/tests_tool.bats/bats.abc/cobertura.xml",
+                '<coverage><packages><package name="bats"><classes/></package>'
+                "</packages></coverage>\n",
+            )
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                errors = io.StringIO()
+                with redirect_stderr(errors):
+                    self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 1)
+            finally:
+                os.chdir(previous)
+            self.assertIn("no bats test ran a script", errors.getvalue())
+
+    def test_a_bats_test_file_names_its_id_in_a_comment(self):
+        """id: R-63 R-164"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/tool.bats", "#!/usr/bin/env bats\n# id: D-1\n\n@test")
+            write(root, "tests/other.bats", '@test "x" {\n  true\n}\n')
+            named = {
+                proof.path: proof.requirement_id for proof in requirements.proofs(root)
+            }
+            self.assertEqual(named["tests/tool.bats"], "D-1")
+            self.assertIsNone(named["tests/other.bats"])
+
     def test_the_print_mode_names_the_chosen_tests_and_runs_none(self):
         """id: R-2"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -476,6 +603,25 @@ def general_rules():
     """
     text = rules_text()
     return [text.split("<general_rules>", 1)[1].split("</general_rules>")[0]]
+
+
+class GlossaryTest(unittest.TestCase):
+    def test_the_contract_and_the_state_report_use_the_glossary_that_record_writes(
+        self,
+    ):
+        """id: R-153"""
+        self.assertIn("`docs/glossary.md`", rules_text())
+        record = ROOT / "skills" / "r-record"
+        template = (record / "templates" / "glossary.md").read_text(encoding="utf-8")
+        self.assertIn("| Term | Meaning | Path |", template)
+        self.assertIn(
+            "`glossary.md`", (record / "SKILL.md").read_text(encoding="utf-8")
+        )
+        report = (ROOT / "skills" / "r-system-state-report" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Read `docs/glossary.md`", report)
+        self.assertNotIn("Build the glossary", report)
 
 
 class RequirementFilesTest(unittest.TestCase):
@@ -603,6 +749,77 @@ class ReviewRulesTest(unittest.TestCase):
             if path.parent.name != "r-release":
                 self.assertNotIn("git add -A", path.read_text(encoding="utf-8"))
 
+    def test_review_opens_the_pull_request_and_release_closes_in_it(self):
+        """id: R-162"""
+        review = self.skill("r-review")
+        self.assertIn("run `make pull-request`, then `make ci-status WAIT=1`", review)
+        self.assertIn("merge only after `r-release` has closed the task", review)
+        release = self.skill("r-release")
+        self.assertIn("is already merged into the default branch, stop", release)
+        self.assertNotIn("run `make pull-request`,", release)
+        self.assertLess(
+            release.index("Ask `r-record` to write the Release section"),
+            release.index("Merge the branch into the default branch."),
+        )
+
+    def merge_order(self):
+        return (ROOT / "skills/r-review/references/merge-order.md").read_text(
+            encoding="utf-8"
+        )
+
+    def test_review_writes_the_merge_order_into_each_pull_request(self):
+        """id: R-168"""
+        review = self.skill("r-review")
+        self.assertIn("write the block `Merge order` into the body of each", review)
+        self.assertLess(
+            review.index("run `make pull-request`, then"),
+            review.index("write the block `Merge order`"),
+        )
+        block = self.merge_order()
+        self.assertIn("Each pull request of the task has the full block", block)
+        self.assertIn("`Merge after: <owner/repo>#<number>`", block)
+        self.assertIn("This pull request is step 3 of 5. It waits for step 2.", block)
+
+    def test_a_pin_of_an_unmerged_commit_keeps_the_pull_request_a_draft(self):
+        """id: R-169"""
+        develop = self.skill("r-develop")
+        self.assertIn("names a tag, or a commit on the default branch", develop)
+        self.assertIn("`Temporary (until <owner/repo>#NNN)`", develop)
+        self.assertIn("opens the pull request as a draft", develop)
+        self.assertIn("make it a draft", self.skill("r-review"))
+        self.assertIn("GitHub does not merge a draft", self.merge_order())
+
+    def test_a_pinned_branch_merges_with_a_merge_commit(self):
+        """id: R-170"""
+        release = self.skill("r-release")
+        self.assertIn(
+            "merge with a merge commit, never with a squash or a rebase", release
+        )
+        self.assertIn("do not squash or rebase", self.merge_order())
+        pipeline = (ROOT / "skills/r-github-pipeline/sdlc.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("-f merge_method=merge", pipeline)
+
+    def test_the_merge_order_names_the_tag_commands_of_the_owner(self):
+        """id: R-171"""
+        commands = (
+            "`git pull`, `make check-tag TAG=vX.Y.Z`, `git tag vX.Y.Z`, "
+            "and `git push origin vX.Y.Z`"
+        )
+        self.assertIn(commands, self.merge_order())
+        release = self.skill("r-release")
+        self.assertIn("tell the owner the tag and the commands", release)
+        self.assertIn("This skill creates none.", release)
+
+    def test_the_merge_order_puts_owner_steps_before_the_first_merge(self):
+        """id: R-172"""
+        block = self.merge_order()
+        self.assertIn(
+            "The steps that only the owner can do come before the first merge", block
+        )
+        self.assertIn("`DEPS_TOKEN`", block)
+
 
 class GeneralRulesTest(unittest.TestCase):
     def test_the_entry_file_and_its_template_import_the_rules_file(self):
@@ -706,7 +923,10 @@ class GeneralRulesTest(unittest.TestCase):
             self.assertIn("Run `make old-board` before the first skill.", text)
             self.assertIn("the only skill is `r-migrate-docs`", text)
             self.assertIn("`r-record` writes every id and every board document.", text)
-            self.assertIn("Run `make toon` before you read an index.", text)
+            self.assertIn(
+                "Read committed `make toon` indexes without a run.",
+                text,
+            )
 
     def test_a_requirements_repository_reads_the_requirements_index(self):
         """id: R-54"""
@@ -1447,7 +1667,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "`upgrade.md`",
         ):
             self.assertIn(sentence, text)
-        for language in ("node", "python", "jvm", "go"):
+        for language in ("node", "python", "jvm", "go", "shell"):
             text = self.skill_text(f"r-{language}")
             self.assertIn("references/upgrade.md", text)
             reference = ROOT / "skills" / f"r-{language}" / "references" / "upgrade.md"
@@ -1623,7 +1843,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn("-e GH_TOKEN -e GITHUB_TOKEN", gh)
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", sdlc)
-        self.assertEqual(sdlc.count("$(GH) api"), 13)
+        self.assertEqual(sdlc.count("$(GH) api"), 14)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",
@@ -1729,7 +1949,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         """id: R-71"""
         contract = (self.SETUP / "contract.mk").read_text(encoding="utf-8")
         for variable in ("SETUP_CMD", "BUILD_CMD", "DOCS_CMD"):
-            self.assertIn(f"ifeq ($(strip $({variable})),)", contract)
+            self.assertIn(f"ifeq ($(strip $(value {variable})),)", contract)
             self.assertNotIn(f'-z "$({variable})"', contract)
 
     def test_publish_container_pushes_one_manifest_for_two_platforms(self):
@@ -1824,6 +2044,38 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             skill,
         )
 
+    def test_the_podman_socket_is_a_path_when_podman_info_writes_a_unix_url(self):
+        """id: R-116"""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            podman = folder / "podman"
+            podman.write_text(
+                "#!/bin/sh\necho unix:///run/podman/podman.sock\n", encoding="utf-8"
+            )
+            podman.chmod(0o755)
+            makefile = folder / "Makefile"
+            makefile.write_text(
+                f"include {ROOT / 'skills' / 'r-jvm' / 'jvm.mk'}\n"
+                "show-socket:\n\t@echo $(PODMAN_SOCKET)\n",
+                encoding="utf-8",
+            )
+            env = dict(os.environ, PATH=f"{folder}{os.pathsep}{os.environ['PATH']}")
+            result = subprocess.run(
+                [
+                    "make",
+                    "-s",
+                    "--no-print-directory",
+                    "-f",
+                    str(makefile),
+                    "show-socket",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=True,
+            )
+        self.assertEqual(result.stdout.strip(), "/run/podman/podman.sock")
+
     def test_maven_mirror_is_used_only_when_set(self):
         """id: R-128"""
         jvm = ROOT / "skills" / "r-jvm" / "jvm.mk"
@@ -1857,6 +2109,137 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         text = script.read_text(encoding="utf-8")
         self.assertIn("System.getenv('MAVEN_MIRROR')", text)
         self.assertIn("'https://repo.maven.apache.org/maven2'", text)
+        self.assertIn("settingsEvaluated", text)
+        self.assertIn("plugins.isEmpty()", text)
+        self.assertLess(
+            text.index("plugins.maven { url = mirror"),
+            text.index("plugins.gradlePluginPortal()"),
+        )
+
+    def test_a_project_test_does_not_test_the_installed_collection(self):
+        """id: R-160"""
+        develop = (ROOT / "skills" / "r-develop" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "- A test of a product repository proves the facts of that project."
+            " It does not test what this skill collection installs or owns.",
+            develop,
+        )
+        for owned in (
+            "`.claude/skills/`",
+            "the included makefiles",
+            "`ci.yml` from the template",
+            "`make help`",
+            "`apm.lock.yaml`",
+        ):
+            self.assertIn(owned, develop)
+
+    def test_each_project_mounts_its_own_gradle_cache(self):
+        """id: R-159"""
+        jvm = ROOT / "skills" / "r-jvm" / "jvm.mk"
+        with tempfile.TemporaryDirectory() as tmp:
+            makefile = Path(tmp) / "Makefile"
+            makefile.write_text(
+                f"include {jvm}\nshow:\n\t@echo '$(GRADLE_RUN)'\n", encoding="utf-8"
+            )
+            run = ["make", "--no-print-directory", "-f", str(makefile), "show"]
+            env = {k: v for k, v in os.environ.items() if k != "TOOLS"}
+            shown = {
+                name: subprocess.run(
+                    [*run, f"NAME={name}"],
+                    cwd=tmp,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+                for name in ("alpha", "beta")
+            }
+        for name, line in shown.items():
+            self.assertIn(f'-v "$HOME/.gradle/projects/{name}":/gradle:Z', line)
+        self.assertNotIn('"$HOME/.gradle":/gradle', shown["alpha"])
+        pipeline = (self.PIPELINE / "templates" / "ci.yml").read_text(encoding="utf-8")
+        self.assertNotIn("~/.gradle/caches", pipeline)
+        self.assertIn("~/.gradle/projects/*/caches", pipeline)
+
+    def test_setup_stops_without_deps_token_when_deps_repos_is_set(self):
+        """id: R-161"""
+        mk = ROOT / "skills" / "r-project-setup" / "deps-token.mk"
+        with tempfile.TemporaryDirectory() as tmp:
+            makefile = Path(tmp) / "Makefile"
+            makefile.write_text(
+                f"include {mk}\nsetup:\n\t@echo installed\n"
+                "show:\n\t@echo '$(DEPS_TOKEN_BUILD_ARGS)'\n",
+                encoding="utf-8",
+            )
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("TOOLS", "DEPS_TOKEN", "DEPS_REPOS")
+            }
+
+            def make(*args, **extra):
+                return subprocess.run(
+                    ["make", "--no-print-directory", "-f", str(makefile), *args],
+                    cwd=tmp,
+                    env={**env, **extra},
+                    capture_output=True,
+                    text=True,
+                )
+
+            stopped = make("setup", "DEPS_REPOS=OWNER/one")
+            self.assertNotEqual(stopped.returncode, 0)
+            self.assertIn("DEPS_TOKEN is empty", stopped.stderr)
+            self.assertIn("OWNER/one", stopped.stderr)
+            self.assertNotIn("installed", stopped.stdout)
+            with_token = make("setup", "DEPS_REPOS=OWNER/one", DEPS_TOKEN="t")
+            self.assertEqual(with_token.stdout.strip(), "installed")
+            self.assertEqual(make("setup").stdout.strip(), "installed")
+            host = make("setup", "DEPS_REPOS=OWNER/one", "TOOLS=host")
+            self.assertEqual(host.stdout.strip(), "installed")
+            self.assertEqual(
+                make("show", DEPS_TOKEN="t").stdout.strip(),
+                "--secret id=deps_token,env=DEPS_TOKEN",
+            )
+            self.assertEqual(make("show").stdout.strip(), "")
+
+    def test_the_workflow_passes_deps_token_only_to_the_dependency_steps(self):
+        """id: R-161"""
+        text = (self.PIPELINE / "templates" / "ci.yml").read_text(encoding="utf-8")
+        line = "DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}"
+        self.assertEqual(text.count(line), 3)
+        for step in ("make setup", "make build", "make publish-container"):
+            start = text.index(f"run: {step}\n")
+            step_start = text.rindex("      - ", 0, start)
+            step_end = text.find("\n      - ", start)
+            self.assertIn(line, text[step_start:step_end], step)
+        container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
+        self.assertEqual(container.count("$(DEPS_TOKEN_BUILD_ARGS)"), 2)
+
+    def test_a_gradle_workflow_restores_the_cache_and_passes_the_mirror(self):
+        """id: R-154"""
+        text = (self.PIPELINE / "templates" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("  MAVEN_MIRROR: ${{ vars.MAVEN_MIRROR }}\n", text)
+        first_gradle_step = {
+            "setup": "run: make setup",
+            "build": "run: make build",
+            "test": "run: make editorconfig",
+        }
+        for name, step in first_gradle_step.items():
+            job = rf"(?ms)^  {name}:\n.*?(?=^  [a-z-]+:\n|\Z)"
+            body = re.search(job, text).group(0)
+            self.assertIn("~/.gradle/projects/*/caches", body, name)
+            self.assertLess(
+                body.index("uses: actions/cache/restore@"), body.index(step), name
+            )
+            if name == "setup":
+                self.assertLess(
+                    body.index(step), body.index("uses: actions/cache/save@")
+                )
+            else:
+                self.assertNotIn("actions/cache/save@", body, name)
+        self.assertEqual(text.count("actions/cache/save@"), 1)
 
     def test_a_client_package_has_one_generic_publish_workflow(self):
         """id: R-117"""
@@ -2139,9 +2522,21 @@ case "$*" in
     *"-X DELETE"*) ;;
     *"/versions?per_page"*) cat versions.tsv ;;
     *"/releases?per_page"*) cat releases.tsv ;;
+    *"/artifacts?per_page"*) cat artifacts.tsv ;;
+    *"/actions/runs/"*) run=${*##*actions/runs/}; grep "^${run%% *} " runs.txt | cut -d' ' -f2 ;;
     *"users/"*) echo User ;;
 esac
 """
+
+# Columns: id, name, size, run. Run 7 is finished, run 8 still runs, and
+# run 0 is an artifact without a run. Each one is minutes old.
+ARTIFACTS = (
+    ("50", "image", "220000000", "7"),
+    ("51", "report", "12000", "7"),
+    ("52", "image", "220000000", "8"),
+    ("53", "report-setup", "700", "0"),
+)
+RUN_STATUS = "7 completed\n8 in_progress\n"
 
 # Columns: id, created_at, tags.
 PACKAGE_VERSIONS = (
@@ -2419,7 +2814,10 @@ class CiScopeRecipeTest(unittest.TestCase):
                 setup.index("make ci-scope"),
             )
             self.assertIn(
-                "- if: steps.scope.outputs.board-only != 'true'\n        run: make setup",
+                "- if: steps.scope.outputs.board-only != 'true'\n"
+                "        env:\n"
+                "          DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}\n"
+                "        run: make setup",
                 setup,
             )
             for job in ("build", "test"):
@@ -2440,7 +2838,12 @@ class CleanupRecipeTest(unittest.TestCase):
             root = Path(tmp)
             (root / "gh.sh").write_text(FAKE_GH, encoding="utf-8")
             listing = "".join("\t".join(row) + "\n" for row in rows)
-            name = "versions.tsv" if "versions" in target else "releases.tsv"
+            name = "releases.tsv"
+            if "versions" in target:
+                name = "versions.tsv"
+            elif "artifacts" in target:
+                name = "artifacts.tsv"
+                (root / "runs.txt").write_text(RUN_STATUS, encoding="utf-8")
             (root / name).write_text(listing, encoding="utf-8")
             if version is not None:
                 (root / "build").mkdir()
@@ -2597,6 +3000,36 @@ class CleanupRecipeTest(unittest.TestCase):
             self.assertIn("$(SDLC_TAG)", recipe)
             self.assertNotIn("-s --no-print-directory version", recipe)
 
+    def test_the_artifact_cleanup_deletes_every_finished_run_at_any_age(self):
+        """id: R-96"""
+        result, calls, _fields = self.run_cleanup(
+            "cleanup-actions-artifacts", ARTIFACTS
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        removed = self.deleted(calls)
+        for ident in ("50", "51", "53"):
+            self.assertTrue(
+                any(line.endswith(f"/artifacts/{ident}") for line in removed)
+            )
+        self.assertFalse(any(line.endswith("/artifacts/52") for line in removed))
+        self.assertEqual(len(removed), 3)
+        self.assertIn("Kept run 0 and 1 other run(s) that still run.", result.stdout)
+        text = PIPELINE_MK.read_text(encoding="utf-8")
+        recipe = text.split("\ncleanup-actions-artifacts: ## ")[1].split("\n\n")[0]
+        self.assertIn("select((.workflow_run.id // 0) != (env.GITHUB_RUN_ID", recipe)
+        self.assertNotIn("created_at", recipe)
+
+    def test_a_dry_run_of_the_artifacts_prints_and_deletes_nothing(self):
+        """id: R-96"""
+        result, calls, _fields = self.run_cleanup(
+            "cleanup-actions-artifacts", ARTIFACTS, dry_run="1"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            "would delete artifact 50 image (220000000 bytes)\n", result.stdout
+        )
+        self.assertEqual(self.deleted(calls), [])
+
 
 HELP_MK = ROOT / "skills" / "r-project-setup" / "help.mk"
 HELP_ORDER = ["Gates", "Project", "Board", "Delivery", "Tools"]
@@ -2622,6 +3055,7 @@ HELP_GROUP_OF = {
     "old-board-delete": "Board",
     "board-numbers": "Board",
     "toon": "Board",
+    "toon-check": "Board",
     "ids": "Board",
     "id": "Board",
     "id-raise": "Board",
@@ -2661,6 +3095,7 @@ HELP_GROUP_OF = {
     "python-tooling": "Tools",
     "go": "Tools",
     "go-tooling": "Tools",
+    "shell-tooling": "Tools",
     "wrapper": "Tools",
     "jvm-tooling": "Tools",
     "podman-socket": "Tools",
@@ -2919,12 +3354,34 @@ class HelpGroupsTest(unittest.TestCase):
 LANGUAGE_FILES = {
     "r-node/node.mk": {
         "targets": ["npm", "node-tooling"],
-        "variables": ["NODE", "NODE_IMAGE", "NODE_VERSION", "NODE_DEV_TOOLS"],
+        "variables": [
+            "NODE",
+            "NODE_IMAGE",
+            "NODE_VERSION",
+            "NODE_DEV_TOOLS",
+            "NODE_RUN_ARGS",
+            "NODE_WORKDIR",
+            "NODE_USER",
+        ],
     },
     "r-python/python.mk": {"targets": ["python-tooling"], "variables": []},
     "r-go/go.mk": {
         "targets": ["go", "go-tooling"],
         "variables": ["GO_IMAGE", "GO_CACHE", "GO_OPTS", "GO_RUN", "GO", "MODULE"],
+    },
+    "r-shell/shell.mk": {
+        "targets": ["shell-tooling"],
+        "variables": [
+            "SHFMT_IMAGE",
+            "SHELLCHECK_IMAGE",
+            "BATS_IMAGE",
+            "KCOV_IMAGE",
+            "SHFMT",
+            "SHELLCHECK",
+            "BATS",
+            "SHELL_BASH",
+            "KCOV",
+        ],
     },
     "r-jvm/jvm.mk": {
         "targets": ["wrapper", "jvm-tooling", "podman-socket"],
@@ -2933,6 +3390,7 @@ LANGUAGE_FILES = {
             "GRADLE_VERSION",
             "GRADLE_IMAGE",
             "GRADLE_RUN",
+            "GRADLE_RUN_ARGS",
             "PODMAN_SOCKET",
         ],
     },
@@ -2946,6 +3404,11 @@ LANGUAGE_TEMPLATES = (
     ),
     ("r-go/templates/Makefile.golang", "r-go/go.mk", "r-project-setup/project.mk"),
     ("r-jvm/templates/Makefile.gradle", "r-jvm/jvm.mk", "r-project-setup/project.mk"),
+    (
+        "r-shell/templates/Makefile.shell",
+        "r-shell/shell.mk",
+        "r-project-setup/project.mk",
+    ),
 )
 
 
@@ -2987,6 +3450,55 @@ class LanguageIncludeFileTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^run: ## ")
         self.assertRegex(text, r"(?m)^ARGS \?=$")
 
+    def test_the_shell_template_names_the_scripts_the_tools_and_the_install_targets(
+        self,
+    ):
+        """id: R-163"""
+        text = self.read("r-shell/templates/Makefile.shell")
+        self.assertRegex(text, r"(?m)^SHELL_FILES = ")
+        self.assertRegex(text, r"(?m)^PREFIX \?= \$\(HOME\)/\.local$")
+        self.assertRegex(text, r"(?m)^INSTALL_FILES = \$\(SHELL_FILES\)$")
+        self.assertRegex(text, r"(?m)^install: ## ")
+        self.assertRegex(text, r"(?m)^uninstall: ## ")
+        include = text.index("include .claude/skills/r-project-setup/project.mk")
+        for variable, tool in (
+            ("BUILD_CMD", "bash -n"),
+            ("TEST_CMD", "$(BATS)"),
+            ("FORMAT_CMD", "$(SHFMT) -d"),
+            ("FORMAT_FIX_CMD", "$(SHFMT) -w"),
+            ("LINT_CMD", "$(SHELLCHECK)"),
+            ("COVERAGE_CMD", "$(KCOV)"),
+            ("TEST_CHANGED_CMD", "$(BATS) $$chosen"),
+        ):
+            match = re.search(rf"(?ms)^{variable} = (.*?)(?=^\S)", text)
+            self.assertIsNotNone(match, variable)
+            self.assertLess(match.start(), include, variable)
+            self.assertIn(tool, match.group(1), variable)
+        self.assertRegex(text, r"(?m)^INTEGRATION_CMD = true$")
+        self.assertIn("scripts/shell_cover_map.py", text)
+        self.assertIn("scripts/changed_tests.py --print", text)
+
+    def test_the_shell_tools_are_pinned_and_kcov_runs_the_bats_of_the_bats_image(
+        self,
+    ):
+        """id: R-163 R-164"""
+        shell = self.read("r-shell/shell.mk")
+        for line in (
+            "SHFMT_IMAGE ?= docker.io/mvdan/shfmt:v3.10.0",
+            "SHELLCHECK_IMAGE ?= docker.io/koalaman/shellcheck-alpine:v0.10.0",
+            "BATS_IMAGE ?= docker.io/bats/bats:1.11.1",
+            "KCOV_IMAGE ?= docker.io/kcov/kcov:v42",
+            "KCOV_BATS ?= $(BATS_MOUNT)/opt/bats/bin/bats",
+        ):
+            self.assertIn("\n" + line + "\n", shell)
+        self.assertNotRegex(shell, r"(?m)^[A-Z_]+_IMAGE \?= .*:latest$")
+        for image in re.findall(r"(?m)^[A-Z_]+_IMAGE \?= (\S+)$", shell):
+            self.assertRegex(image, r":v?\d", image)
+        kcov = re.search(r"(?m)^KCOV \?= (.+)$", shell).group(1)
+        self.assertIn("--mount type=image,source=$(BATS_IMAGE)", kcov)
+        self.assertIn("destination=$(BATS_MOUNT)", kcov)
+        self.assertIn("$(KCOV_IMAGE) kcov", kcov)
+
     def test_the_pipeline_node_template_gives_node_mk_the_image_it_needs(self):
         """id: R-122"""
         template = self.read("r-github-pipeline/templates/Makefile.image")
@@ -3013,11 +3525,11 @@ class LanguageIncludeFileTest(unittest.TestCase):
                 self.assertIn(target, phony, f"{language} {target}")
             # Host mode replaces a value of the project on purpose.
             outside_host_mode = re.sub(
-                r"(?ms)^ifeq \(\$\(TOOLS\),host\)\n.*?^endif\n", "", text
+                r"(?ms)^ifeq \(\$\(value TOOLS\),host\)\n.*?^endif\n", "", text
             )
             for variable in spec["variables"]:
                 self.assertRegex(
-                    text, rf"(?m)^{variable} \?= ", f"{language} {variable}"
+                    text, rf"(?m)^{variable} \?=( |$)", f"{language} {variable}"
                 )
                 self.assertNotRegex(
                     outside_host_mode,
@@ -3033,7 +3545,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
             "JDK_IMAGE ?= docker.io/library/eclipse-temurin:25-jdk",
             "GRADLE_VERSION ?= 9.1.0",
             "GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25",
-            "PODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}')",
+            "PODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}' | sed 's|^unix://||')",
         ):
             self.assertIn("\n" + line + "\n", jvm)
         node = self.read("r-node/node.mk")
@@ -3077,6 +3589,114 @@ class LanguageIncludeFileTest(unittest.TestCase):
             self.assertIn(f"`{name}`", text, skill)
             tooling = self.read(f"{skill}/references/tooling.md")
             self.assertIn(f"include .claude/skills/{language}", tooling, skill)
+
+
+class PytestCoverTest(unittest.TestCase):
+    def test_a_test_id_becomes_the_pytest_node_of_its_file(self):
+        """id: R-155"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/test_mail.py", "def test_x():\n    pass\n")
+            self.assertEqual(
+                pytest_cover.node_id(root, "tests.test_mail.TestMail.test_x"),
+                "tests/test_mail.py::TestMail::test_x",
+            )
+            self.assertEqual(
+                pytest_cover.node_id(root, "tests.test_mail.test_x"),
+                "tests/test_mail.py::test_x",
+            )
+            self.assertIsNone(pytest_cover.node_id(root, "tests.test_gone.test_x"))
+
+    def test_changed_selects_the_nodes_that_cover_the_diff(self):
+        """id: R-155"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/test_mail.py", "def test_x():\n    pass\n")
+            write(root, "tests/test_page.py", "def test_y():\n    pass\n")
+            write(
+                root,
+                "build/coverage/covered.json",
+                json.dumps(
+                    {
+                        "tests.test_mail.test_x": ["src/mail.py"],
+                        "tests.test_page.test_y": ["src/page.py"],
+                    }
+                ),
+            )
+            write(root, "build/coverage/changed.txt", "src/mail.py\n")
+            self.assertEqual(
+                pytest_cover.chosen_nodes(root), ["tests/test_mail.py::test_x"]
+            )
+
+    def test_changed_without_a_coverage_map_says_so(self):
+        """id: R-155"""
+        with tempfile.TemporaryDirectory() as tmp:
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertIsNone(pytest_cover.chosen_nodes(Path(tmp)))
+            self.assertIn("Run make coverage", err.getvalue())
+
+
+class JacocoReportTest(unittest.TestCase):
+    REPORT = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<report name="x">'
+        '<package name="org/x"><sourcefile name="A.java"/><sourcefile name="B.groovy"/></package>'
+        '<counter type="LINE" missed="1" covered="3"/>'
+        '<counter type="BRANCH" missed="0" covered="0"/>'
+        '<counter type="CLASS" missed="0" covered="2"/>'
+        "</report>"
+    )
+
+    def test_each_source_file_gets_the_path_from_the_repository_root(self):
+        """id: R-156"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "core/src/main/java/org/x/A.java", "class A {}\n")
+            write(root, "web/src/main/groovy/org/x/B.groovy", "class B {}\n")
+            write(root, "web/src/test/groovy/org/x/B.groovy", "class B {}\n")
+            report = write(root, "build/jacoco.xml", self.REPORT)
+            output = root / "build/repo.xml"
+            cwd = os.getcwd()
+            try:
+                os.chdir(root)
+                self.assertEqual(
+                    jacoco_repo_paths.main(["x", str(report), str(output)]), 0
+                )
+            finally:
+                os.chdir(cwd)
+            packages = {
+                package.get("name"): [
+                    s.get("name") for s in package.findall("sourcefile")
+                ]
+                for package in ElementTree.parse(output).getroot().findall("package")
+            }
+            self.assertEqual(
+                packages,
+                {
+                    "../../../core/src/main/java/org/x": ["A.java"],
+                    "../../../web/src/main/groovy/org/x": ["B.groovy"],
+                },
+            )
+
+    def test_the_summary_lists_the_counters_of_the_report(self):
+        """id: R-157"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "build/reports/jacoco/test/jacocoTestReport.xml", self.REPORT)
+            jacoco_summary.write_summary(root)
+            text = (root / "build/summaries/coverage.md").read_text(encoding="utf-8")
+            self.assertIn("- Line: 75.0% (3 covered, 1 missed)", text)
+            self.assertIn("- Branch: n/a (0 covered, 0 missed)", text)
+            self.assertNotIn("Class", text)
+
+    def test_no_report_removes_the_summary(self):
+        """id: R-157"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "build/summaries/coverage.md", "old\n")
+            jacoco_summary.write_summary(root)
+            self.assertFalse((root / "build/summaries/coverage.md").exists())
 
 
 if __name__ == "__main__":

@@ -18,20 +18,31 @@ PYTHON_GID := $(shell id -g)
 # this stays empty.
 PYTHON_USERNS := $(shell [ "$$(uname -s)" = Linux ] && [ "$$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ] && echo --userns=keep-id)
 
+# PYTHON_RUN_ARGS holds extra podman run arguments of PYTHON, such as
+# -e variables, another -v, or another PYTHONPATH. They come last, so a
+# later -e replaces an earlier one. Host mode ignores them.
+PYTHON_RUN_ARGS ?=
+
+# PYTHON_RUN is the runner of PYTHON without the command python3. A
+# project runs another program of PYTHON_IMAGE with it, such as bash or
+# sh, and keeps the user, the mount, the network, and PYTHON_RUN_ARGS.
+# In host mode it is env with the same two variables.
+
 # TOOLS says where Make runs a tool. podman, the default, runs each tool
 # in its image. host runs the same tool from the PATH of this machine,
 # for a machine without Podman, such as a cloud session. tools.mk has the
 # other tools of host mode and the target host-tools.
 TOOLS ?= podman
 
-ifeq ($(TOOLS),host)
-PYTHON = env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(CURDIR)/src" python3
+ifeq ($(value TOOLS),host)
+PYTHON_RUN = env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(CURDIR)/src"
 else
-PYTHON = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
-	-e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src \
+PYTHON_RUN = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
+	-e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src $(PODMAN_NET_ARGS) \
 	-v "$(CURDIR)":/work:Z -w /work \
-	$(PYTHON_IMAGE) python3
+	$(PYTHON_RUN_ARGS) $(PYTHON_IMAGE)
 endif
+PYTHON = $(PYTHON_RUN) python3
 
 .PHONY: py
 

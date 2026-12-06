@@ -115,6 +115,33 @@ class IdsTest(unittest.TestCase):
             any("ids.yaml:4 has a second counter for R" in e for e in errors)
         )
 
+    def test_an_adr_with_a_version_key_or_a_date_key_fails(self):
+        """id: R-152"""
+        self.write("docs/ids.yaml", "ADR: 2\n")
+        self.write(
+            "docs/adr/0001-one.md",
+            "---\nid: ADR-0001\nstatus: Accepted\nversion: 2\ndate: 2026-11-27\n---\n",
+        )
+        errors = ids.check(self.root)
+        self.assertTrue(
+            any("0001-one.md:4 an ADR has no version key" in e for e in errors)
+        )
+        self.assertTrue(
+            any("0001-one.md:5 an ADR has no date key" in e for e in errors)
+        )
+
+    def test_an_adr_status_must_be_accepted_or_superseded(self):
+        """id: R-152"""
+        self.write("docs/ids.yaml", "ADR: 3\n")
+        self.write("docs/adr/ADR-0001.md", "---\nid: ADR-0001\nstatus: Accepted\n---\n")
+        self.write(
+            "docs/adr/ADR-0002.md", "---\nid: ADR-0002\nstatus: Superseded\n---\n"
+        )
+        self.write("docs/adr/template.md", "---\nid: ADR-0003\nstatus: Proposed\n---\n")
+        errors = ids.check(self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("template.md:3 status is Proposed", errors[0])
+
     def test_next_id_raises_the_counter_and_never_gives_a_number_twice(self):
         """id: R-13"""
         self.write("docs/ids.yaml", "R: 7\nW: 5\nADR: 14\nP: 0\n")
@@ -300,6 +327,42 @@ class IndexTargetTest(unittest.TestCase):
             text = (adr / "index.toon").read_text(encoding="utf-8")
             self.assertIn("ADR-0004,Accepted,Listen,,,", text)
             self.assertFalse((root / "docs" / "requirements-index.toon").exists())
+
+    def test_the_check_passes_when_the_committed_indexes_match(self):
+        """id: R-6"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            toon.write_indexes(root)
+            self.assertEqual(toon.stale_indexes(root), [])
+            self.assertEqual(toon.check(root), 0)
+
+    def test_the_check_names_an_index_that_is_missing_or_old(self):
+        """id: R-6"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            adr = root / "docs" / "adr"
+            adr.mkdir(parents=True)
+            self.assertEqual(
+                toon.stale_indexes(root),
+                [adr / "index.toon", root / "docs" / "skill-index.toon"],
+            )
+            toon.write_indexes(root)
+            (adr / "ADR-0001.md").write_text(
+                "---\nid: ADR-0001\ntitle: New\nstatus: Accepted\n---\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(toon.stale_indexes(root), [adr / "index.toon"])
+            self.assertEqual(toon.check(root), 1)
+
+    def test_the_check_writes_no_file(self):
+        """id: R-6"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            toon.check(root)
+            self.assertFalse((root / "docs" / "adr").exists())
+            self.assertFalse((root / "docs" / "skill-index.toon").exists())
 
 
 skill_index = load("skill_index", HERE / "skill_index.py")
