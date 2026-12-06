@@ -1,0 +1,2 @@
+adr_index[1]{id,status,title,adrs,skills,roadmap}:
+  ADR-0001,Accepted,The common contract of an OrgMe subsystem,,r-api-design;r-security;r-node;r-develop;r-review,
