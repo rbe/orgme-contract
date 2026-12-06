@@ -51,11 +51,6 @@ COVERAGE_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm test -- --coverage; \
 	REPORT=build/coverage/lcov.info $(DIFF_COVER)
-TEST_CHANGED_CMD = set -eu; \
-	$(NODE_DEPS); \
-	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \
-	if [ -z "$$changed" ]; then printf '%s\n' "test-changed: no changed source file. make test runs the full suite."; \
-	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE) npm exec -- vitest related --run $$changed; fi
 
 RENDER_DOCS = 1
 SDLC_JOBS ?= setup build test docs
