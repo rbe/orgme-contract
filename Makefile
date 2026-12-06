@@ -11,57 +11,51 @@
 NAME ?= orgme-contract
 OWNER ?= rbe
 PACKAGE ?= $(OWNER)/$(NAME)
-NODE_VERSION ?= 24
-NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
 
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. make contract-check FILE=<path> checks one OpenAPI file against the contract.
 
-NODE_RUN = podman run --rm -e HOME=/tmp -e CI -e npm_config_cache=/tmp/npm-cache \
-	-e npm_config_update_notifier=false -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
+# Node and npm run through $(NODE) of node.mk in the r-node skill, with
+# NODE_VERSION and NODE_IMAGE of node.mk. It carries PODMAN_NET_ARGS and
+# has its own host mode (TOOLS=host).
+#
 # The jobs after setup unpack the dependencies that setup packed.
 NODE_DEPS = if [ ! -d node_modules ]; then \
 	  if [ -f build/deps/node_modules.tar ]; then tar -xf build/deps/node_modules.tar; \
-	  else $(NODE_RUN) npm ci; fi; \
+	  else $(NODE) npm ci; fi; \
 	fi
-
-# Host mode (TOOLS=host of r-project-setup): npm runs from PATH, for a
-# machine without Podman, such as a cloud session.
-ifeq ($(TOOLS),host)
-NODE_RUN = $(NODE)
-endif
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
 	mkdir -p build/deps build/summaries; \
-	if [ ! -d node_modules ]; then $(NODE_RUN) npm ci; fi; \
-	$(NODE_RUN) sh -c 'npm audit --audit-level=high || echo "npm audit reported advisories; continuing"'; \
+	if [ ! -d node_modules ]; then $(NODE) npm ci; fi; \
+	$(NODE) sh -c 'npm audit --audit-level=high || echo "npm audit reported advisories; continuing"'; \
 	tar -cf build/deps/node_modules.tar node_modules; \
 	printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
 # build type-checks the package. There is no build output.
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
 	mkdir -p build/summaries; \
-	$(NODE_RUN) npm run build; \
+	$(NODE) npm run build; \
 	printf '\# build\n\nType check of the package.\n' > build/summaries/build.md
 TEST_CMD = set -eu; \
 	$(NODE_DEPS); \
 	mkdir -p build/summaries build/test-results build/coverage; \
-	$(NODE_RUN) npm test -- --coverage --reporter=default --reporter=json --outputFile.json=build/test-results/results.json; \
+	$(NODE) npm test -- --coverage --reporter=default --reporter=json --outputFile.json=build/test-results/results.json; \
 	printf '\# test\n\nnpm test with coverage.\n' > build/summaries/test.md
-FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- prettier --check .
-FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- prettier --write .
-LINT_CMD = set -eu; $(NODE_DEPS); $(NODE_RUN) npm exec -- eslint .
+FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --check .
+FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --write .
+LINT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- eslint .
 # There is no integration entry. make test runs every test.
 INTEGRATION_CMD = true
 COVERAGE_CMD = set -eu; \
 	$(NODE_DEPS); \
-	$(NODE_RUN) npm test -- --coverage; \
+	$(NODE) npm test -- --coverage; \
 	REPORT=build/coverage/lcov.info $(DIFF_COVER)
 TEST_CHANGED_CMD = set -eu; \
 	$(NODE_DEPS); \
 	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \
 	if [ -z "$$changed" ]; then printf '%s\n' "test-changed: no changed source file. make test runs the full suite."; \
-	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE_RUN) npm exec -- vitest related --run $$changed; fi
+	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE) npm exec -- vitest related --run $$changed; fi
 
 RENDER_DOCS = 1
 SDLC_JOBS ?= setup build test docs
@@ -76,7 +70,7 @@ include .claude/skills/r-node/node.mk
 FILE ?= src/contract.openapi.json
 
 contract-check: ## Check one OpenAPI file against the contract. Set FILE (default src/contract.openapi.json)
-	@set -eu; $(NODE_DEPS); $(NODE_RUN) node bin/orgme-contract-check.mjs "$(FILE)"
+	@set -eu; $(NODE_DEPS); $(NODE) node bin/orgme-contract-check.mjs "$(FILE)"
 
 clean: ## Remove build/ and node_modules/
 	rm -rf build node_modules
