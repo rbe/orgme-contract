@@ -21,7 +21,7 @@ Board:
 - An architecture decision record (ADR) in `docs/adr/` is an architecture or development rule. An ADR with the status `Accepted` is a rule for every change.
 - If the repository keeps `docs/requirements/` and no `docs/adr/`, a row of those files replaces an ADR, and a planned row replaces a roadmap row. Where a step names `docs/adr/index.toon`, read `docs/requirements-index.toon` in such a repository. For each row that names a part that the change touches, run `make req ID=<ids>`.
 - Write one line for each `check` row of `docs/skill-index.toon`, or `checks: none installed`. For a subskill that is not installed, write `<name>: not installed`. A row without a line fails the step.
-- Run `make toon` before you read an index. Hand-editing a file that a Make target writes is a defect.
+- Read committed `make toon` indexes without a run. Hand-editing a file that a Make target writes is a defect.
 
 Gates:
 
@@ -43,9 +43,9 @@ The user reads each reply once, often after a break, has not read the code, reme
 
 Names:
 
-- Use the user's words and the identifiers of the project, one name for one thing. Invent no synonym.
-- Replace each label you invented with the project name or a description, or define it at its first use.
-- Define an abbreviation at its first use.
+- Use the user's words, the project identifiers, and glossary terms (`docs/glossary.md`), one name for one thing. Invent no synonym.
+- Replace an invented label with such a name, or have `r-record` add a glossary row.
+- Define a new term and each abbreviation at its first use.
 
 Sentences:
 

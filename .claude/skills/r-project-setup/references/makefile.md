@@ -79,7 +79,12 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `APM_VERSION` | The APM version of `skills-install` and `skills-update`. Default `0.36.1` |
 | `DIFF_COVER_IMAGE` | The image that runs diff-cover. It has git and Python. Default `docker.io/library/python:3.13` |
 | `PODMAN_NET_ARGS` | Extra `podman` arguments of a container that reads the network (APM, the GitHub CLI, and the `pip` runs of diff-cover and coverage), such as a CA mount behind a proxy |
-| `TOOLS` | Where Make runs a tool. `podman`, the default, runs it in its image. `host` runs it from `PATH`, with `build/host-tools/bin` first, for a machine without Podman, such as a cloud session. The image targets still need Podman |
+| `PYTHON_RUN_ARGS` | Extra `podman run` arguments of `$(PYTHON)`, such as `-e` variables, another `-v`, or another `PYTHONPATH`. They come after the defaults and before the image. Host mode ignores them. A project sets this and keeps `$(PYTHON)`, and does not copy the `podman run` line |
+| `PYTHON_RUN` | The runner of `$(PYTHON)` without the command `python3`, with `$(PODMAN_NET_ARGS)` and `PYTHON_RUN_ARGS`. A project runs another program of `PYTHON_IMAGE` with it, such as `$(PYTHON_RUN) sh -c '...'`. In host mode it is `env` with `PYTHONDONTWRITEBYTECODE` and `PYTHONPATH` |
+| `NODE_RUN_ARGS`, `NODE_WORKDIR`, `NODE_USER` | The hooks of `$(NODE)` in `r-node`: extra `podman run` arguments, the folder in the container (default `/work`, `/work/ui` for a `package.json` in `ui/`), and the user (default `--user <uid>:<gid>`, empty runs the image default, root) |
+| `GRADLE_RUN_ARGS` | Extra `podman run` arguments of `$(GRADLE_RUN)` in `r-jvm`, such as `--init` or `-e GITHUB_RUN_NUMBER`. They come at the end of `GRADLE_RUN`. Host mode ignores them |
+| `TOOLS` | Where Make runs a tool. `podman`, the default, runs it in its image. `host` runs it from `PATH`, with `build/host-tools/bin` first, for a machine without Podman, such as a cloud session. The image targets still need Podman. `podman-python.mk` defines it after the project lines, so a project line before the includes tests `ifeq ($(value TOOLS),host)`. `$(value ...)` reads the variable without the warning of `--warn-undefined-variables` |
+| `CONTAINER_GATES` | The gates that start containers, such as `integration` when its tests start their own containers. With `TOOLS=host`, `make gates` skips them and lists them in `build/gates.skipped`. CI runs them. Default empty |
 | `HOST_TOOLS_DIR` | Where `host-tools` installs. Default `build/host-tools` |
 | `RUFF` | Runs ruff, the formatter and linter of Python. A Python project uses it in `FORMAT_CMD` and `LINT_CMD` |
 | `COVERAGE_PYTHON` | Runs a Python script with the package coverage. A Python project uses it in `COVERAGE_CMD` |
@@ -95,12 +100,39 @@ The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, a
 | `help.mk` | `HELP_GROUPS` and `HELP_LIST`, the awk command that `help` runs. `project.mk` includes it, and `sdlc.mk` includes `project.mk` |
 | `contract.mk` | `setup`, `build`, `test`, the quality targets, `project-report`, and `docs` and `login` when the variables say so |
 | `doctor.mk` | `doctor` |
+| `deps-token.mk` | `DEPS_TOKEN` for private git dependencies: `DEPS_REPOS`, `DEPS_TOKEN_ENV`, `DEPS_GIT_AUTH`, `DEPS_TOKEN_BUILD_ARGS`, and the setup step `deps-token` |
 | `skills.mk` | `skills-install`, `skills-update`, `apm` |
 | `old-board.mk` | `old-board` |
 | `test-changed.mk` | `test-changed` |
 | `check-docs.mk` | `check-docs` |
 | `podman-python.mk` | `$(PYTHON)` and `py` |
 | `tools.mk` | The images and versions of editorconfig-checker, ruff, coverage, diff-cover, and APM, the host forms of these tools, `BOARD_FILES`, and `host-tools` |
+
+## Private git dependencies
+
+A dependency from a private GitHub repository needs a token, because a tool image has no ssh client and no login. The token is `DEPS_TOKEN` on this machine, in Make, and as the repository secret of CI. GitHub refuses a secret name that starts with `GITHUB_`, and the job token cannot read another private repository.
+
+What the project sets:
+
+- `DEPS_REPOS` in the Makefile names the private repositories, for example `DEPS_REPOS = OWNER/one OWNER/two`. If it is set, `make setup` stops at once when `DEPS_TOKEN` is empty, except with `TOOLS=host`.
+- The owner creates a fine-grained token with "Contents: read" on the repositories of `DEPS_REPOS`. The owner stores it as the repository secret `DEPS_TOKEN`, and exports it as `DEPS_TOKEN` on the machine.
+
+What the project uses:
+
+- A tool container that runs git adds `$(DEPS_TOKEN_ENV)` to its `podman run` options and starts its shell command with `$(DEPS_GIT_AUTH) `. git then fetches each `github.com` address over HTTPS with the token. The image needs `git` and `ca-certificates`.
+- `container.mk` passes `DEPS_TOKEN` to `podman build` as the build secret `deps_token`. The `Containerfile` step that fetches the dependencies reads it:
+
+```dockerfile
+RUN --mount=type=secret,id=deps_token \
+  if [ -s /run/secrets/deps_token ]; then \
+  url="https://x-access-token:$(cat /run/secrets/deps_token)@github.com/"; \
+  export GIT_CONFIG_COUNT=3 \
+  GIT_CONFIG_KEY_0="url.$url.insteadOf" GIT_CONFIG_VALUE_0="ssh://git@github.com/" \
+  GIT_CONFIG_KEY_1="url.$url.insteadOf" GIT_CONFIG_VALUE_1="git@github.com:" \
+  GIT_CONFIG_KEY_2="url.$url.insteadOf" GIT_CONFIG_VALUE_2="https://github.com/"; \
+  fi; \
+  npm ci
+```
 
 The `sdlc.mk` of `r-github-pipeline` includes the same `contract.mk`, `doctor.mk`, `skills.mk`, `old-board.mk`, `test-changed.mk`, and `check-docs.mk`. The targets stay when a project changes from `project.mk` to `sdlc.mk`. A repository on `sdlc.mk` defines its own project targets.
 
