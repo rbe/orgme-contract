@@ -31,6 +31,9 @@
 # a push to the default branch only when the repository variable
 # AUTO_PUBLISH is true. A tag push does not start a run; after tagging
 # vX.Y.Z, dispatch publish-container. Any other branch skips it.
+# build uploads the image tar or build/dist only for a run that publishes,
+# with the same condition. Any other run uploads neither, so a push stores
+# no image and no JAR in the Actions artifacts.
 # A default-branch publish tags <X.Y.Z>-<run> and latest, then keeps that
 # run and the next-lower run on the same line. A manual publish from any
 # other ref tags the version only: it does not move latest and cleanup
