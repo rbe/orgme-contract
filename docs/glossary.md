@@ -7,7 +7,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | APM | The package tool that installs the skills from `rbe/ralfskills` into `.claude/skills/`, as `apm.yml` lists. | `apm.yml` |
 | apiBase | The prop of each page of a UI package: the start of the URL of the API of that subsystem, without a slash at the end. | `src/ui.ts` |
-| board | The files that record open work and rules: the roadmap, the ADRs, the history files, the glossary, and `docs/ids.yaml`. | `docs/` |
+| board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | check | The program `orgme-contract-check`, which prints one finding for each place where an OpenAPI file breaks rules 2, 3, 4, or 7. | `bin/orgme-contract-check.mjs` |
 | contract | The common outside shape of every OrgMe subsystem: the rules of [ADR-0001](adr/ADR-0001.md), the OpenAPI file, and the TypeScript types. | `docs/adr/ADR-0001.md` |
 | contract version | The number that a subsystem reports in `contract` of `GET /health`; a change that a subsystem must follow raises it by one. | `src/contract.ts` |
