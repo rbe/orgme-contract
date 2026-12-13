@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-emailtodisk-port
 title: emailtodisk listens on 8447, contract version 4
-status: started
+status: closed
 adrs: [ADR-0001]
 skills: [r-plan, r-record, r-develop, r-node, r-review]
 roadmap: []
@@ -33,4 +33,4 @@ Boundary: only rule 8, the version, and the text of the check change. No other s
 
 ## Release
 
-Not invoked yet.
+The owner merged PR 37 into `main` on 2026-12-13 at 14:23 UTC (merge commit 225d64f). The tag `v0.4.0` is not set yet. The owner sets it, and then rbe/emailtodisk and rbe/finanzdesk move their pins to `#v0.4.0`.
