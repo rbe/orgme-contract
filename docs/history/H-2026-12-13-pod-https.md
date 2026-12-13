@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-pod-https
 title: HTTPS for a subsystem in the pod
-status: started
+status: closed
 adrs: [ADR-0001]
 skills: [r-develop, r-node, r-record]
 roadmap: []
@@ -24,4 +24,4 @@ proposals: []
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-liuxgr` into `main` ships this slice.
