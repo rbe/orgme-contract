@@ -9,13 +9,15 @@ import {
   ORGME_PORTS,
   SUBSYSTEM_DIR_VARIABLE,
   SUBSYSTEM_PORTS,
+  TLS_CERT_FILE,
+  TLS_KEY_FILE,
   TOKEN_FILE_NAME,
   TOKEN_FILE_VARIABLE,
 } from "../src/index.ts";
 
 describe("contract constants", () => {
-  it("has contract version 2 in TypeScript and in the OpenAPI file", () => {
-    expect(CONTRACT_VERSION).toBe(2);
+  it("has contract version 3 in TypeScript and in the OpenAPI file", () => {
+    expect(CONTRACT_VERSION).toBe(3);
     expect(contract.info.version).toBe(String(CONTRACT_VERSION));
   });
 
@@ -31,6 +33,11 @@ describe("contract constants", () => {
   it("names the data folder variable of the pod apart from the OrgMe data root", () => {
     expect(SUBSYSTEM_DIR_VARIABLE).toBe("ORGME_SUBSYSTEM_DIR");
     expect(SUBSYSTEM_DIR_VARIABLE).not.toBe("ORGME_DATADIR");
+  });
+
+  it("names the certificate and the key of a subsystem in the pod inside its data folder", () => {
+    expect(TLS_CERT_FILE).toBe("tls/cert.pem");
+    expect(TLS_KEY_FILE).toBe("tls/key.pem");
   });
 
   it("gives each subsystem and OrgMe a port of its own", () => {
