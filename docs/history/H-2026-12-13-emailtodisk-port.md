@@ -1,0 +1,36 @@
+---
+id: H-2026-12-13-emailtodisk-port
+title: emailtodisk listens on 8447, contract version 3
+status: started
+adrs: [ADR-0001]
+skills: [r-plan, r-record, r-develop, r-node, r-review]
+roadmap: []
+proposals: []
+---
+
+# emailtodisk listens on 8447, contract version 3
+
+## Plan
+
+rbe/emailtodisk W-67 asked which port `corpus serve` uses in the OrgMe pod. Rule 8 named 8766, and the port table of RalfSkills names 8447. The owner chose on 2026-12-13: 8447 in the contract, so one port holds on its own and in the pod. Declined: 8766 in the pod and 8447 alone, because `corpus serve` would switch its port by a variable.
+
+Boundary: only rule 8, the version, and the text of the check change. No other subsystem changes its port.
+
+## Develop
+
+[ADR-0001](../adr/ADR-0001.md) rule 1 names contract version 3, rule 2 shows `"contract": 3`, and rule 8 gives `emailtodisk` port 8447. `src/contract.ts` has `CONTRACT_VERSION = 3` and `emailtodisk: 8447`, and `src/contract.openapi.json` has the version `3`. `bin/orgme-contract-check.mjs` now prints the version of `src/contract.openapi.json`. Before, it printed the fixed text "contract version 1". Package version `0.3.0`. `r-review` runs the gates.
+
+## Review
+
+`make gates` passed with `TOOLS=host` in a cloud session without Podman: editorconfig, format, lint, test (25 tests), integration, and coverage. No gate was skipped.
+
+- security: no listener, no secret, no input change.
+- privacy: no personal data.
+- ux-ui-design: no screen.
+- api-design: the port of one subsystem and the contract version change; `CONTRACT_VERSION` is 3, and `SUBSYSTEM_PORTS.emailtodisk` is 8447.
+- observability: the check prints the contract version of `src/contract.openapi.json`.
+- performance: the check reads one more small file.
+
+## Release
+
+Not invoked yet.

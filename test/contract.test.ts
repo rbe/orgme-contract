@@ -15,7 +15,7 @@ import {
 
 describe("contract constants", () => {
   it("has contract version 2 in TypeScript and in the OpenAPI file", () => {
-    expect(CONTRACT_VERSION).toBe(2);
+    expect(CONTRACT_VERSION).toBe(3);
     expect(contract.info.version).toBe(String(CONTRACT_VERSION));
   });
 
@@ -42,7 +42,7 @@ describe("contract constants", () => {
       reelbox: 8787,
       dashboard: 4173,
       ernaehrung: 4174,
-      emailtodisk: 8766,
+      emailtodisk: 8447,
     });
   });
 });

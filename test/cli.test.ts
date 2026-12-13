@@ -33,7 +33,7 @@ describe("orgme-contract-check", () => {
   it("exits 0 for the contract file", () => {
     const result = run([contractFile]);
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain("follows contract version 1");
+    expect(result.stdout).toContain("follows contract version 3");
   });
 
   it("exits 1 and prints one line for each finding", () => {
