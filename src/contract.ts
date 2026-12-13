@@ -2,7 +2,7 @@
 // src/contract.openapi.json holds the same shapes as OpenAPI.
 
 /** Rule 1. */
-export const CONTRACT_VERSION = 3;
+export const CONTRACT_VERSION = 4;
 
 /** Rule 2: the body of GET /health. */
 export interface Health {
@@ -59,7 +59,7 @@ export const SUBSYSTEM_PORTS = {
   reelbox: 8787,
   dashboard: 4173,
   ernaehrung: 4174,
-  emailtodisk: 8766,
+  emailtodisk: 8447,
 } as const;
 
 /** Rule 8: the names of the subsystems. */

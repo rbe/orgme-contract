@@ -28,4 +28,7 @@ if (findings.length > 0) {
   console.error(`orgme-contract-check: ${file} breaks the contract in ${findings.length} places.`);
   process.exit(1);
 }
-console.log(`orgme-contract-check: ${file} follows contract version 1.`);
+const contract = JSON.parse(
+  await readFile(new URL("../src/contract.openapi.json", import.meta.url), "utf8"),
+);
+console.log(`orgme-contract-check: ${file} follows contract version ${contract.info.version}.`);
