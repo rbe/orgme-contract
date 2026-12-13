@@ -1,6 +1,6 @@
 ---
 id: H-2026-12-13-emailtodisk-port
-title: emailtodisk listens on 8447, contract version 3
+title: emailtodisk listens on 8447, contract version 4
 status: started
 adrs: [ADR-0001]
 skills: [r-plan, r-record, r-develop, r-node, r-review]
@@ -8,7 +8,7 @@ roadmap: []
 proposals: []
 ---
 
-# emailtodisk listens on 8447, contract version 3
+# emailtodisk listens on 8447, contract version 4
 
 ## Plan
 
@@ -18,16 +18,16 @@ Boundary: only rule 8, the version, and the text of the check change. No other s
 
 ## Develop
 
-[ADR-0001](../adr/ADR-0001.md) rule 1 names contract version 3, rule 2 shows `"contract": 3`, and rule 8 gives `emailtodisk` port 8447. `src/contract.ts` has `CONTRACT_VERSION = 3` and `emailtodisk: 8447`, and `src/contract.openapi.json` has the version `3`. `bin/orgme-contract-check.mjs` now prints the version of `src/contract.openapi.json`. Before, it printed the fixed text "contract version 1". Package version `0.3.0`. `r-review` runs the gates.
+[ADR-0001](../adr/ADR-0001.md) rule 1 names contract version 4, rule 2 shows `"contract": 4`, and rule 8 gives `emailtodisk` port 8447. `src/contract.ts` has `CONTRACT_VERSION = 4` and `emailtodisk: 8447`, and `src/contract.openapi.json` has the version `4`. `bin/orgme-contract-check.mjs` now prints the version of `src/contract.openapi.json`. Before, it printed the fixed text "contract version 1". Package version `0.4.0`. Main took version 3 and tag v0.3.0 for HTTPS in rule 12 ([H-2026-12-13-pod-https](H-2026-12-13-pod-https.md)), so the merge of main moved this change to version 4. `r-review` runs the gates.
 
 ## Review
 
-`make gates` passed with `TOOLS=host` in a cloud session without Podman: editorconfig, format, lint, test (25 tests), integration, and coverage. No gate was skipped.
+`make gates` passed with `TOOLS=host` in a cloud session without Podman: editorconfig, format, lint, test (26 tests, after the merge of main), integration, and coverage. No gate was skipped.
 
 - security: no listener, no secret, no input change.
 - privacy: no personal data.
 - ux-ui-design: no screen.
-- api-design: the port of one subsystem and the contract version change; `CONTRACT_VERSION` is 3, and `SUBSYSTEM_PORTS.emailtodisk` is 8447.
+- api-design: the port of one subsystem and the contract version change; `CONTRACT_VERSION` is 4, and `SUBSYSTEM_PORTS.emailtodisk` is 8447.
 - observability: the check prints the contract version of `src/contract.openapi.json`.
 - performance: the check reads one more small file.
 

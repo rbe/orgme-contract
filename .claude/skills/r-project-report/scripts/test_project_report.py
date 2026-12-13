@@ -869,7 +869,7 @@ class GeneralRulesTest(unittest.TestCase):
             section = text[text.index("\n## Agents\n") :]
             section = section[: section.index("\n## Communication contract\n")]
             for phrase in (
-                "Fable or Opus",
+                "That model is Opus, and Fable only when the owner asks for Fable.",
                 "Sonnet implements normal work.",
                 "Haiku implements mechanical work.",
                 "re-checks each claim of an agent",
@@ -928,7 +928,7 @@ class GeneralRulesTest(unittest.TestCase):
             )
             self.assertIn("`r-record` writes every id and every board document.", text)
             self.assertIn(
-                "Read committed `make toon` indexes without a run.",
+                "Run `make toon` before you read `docs/adr/index.toon` or `docs/requirements-index.toon`.",
                 text,
             )
 
@@ -1060,9 +1060,8 @@ class ProjectReportTest(unittest.TestCase):
         )
         write(
             root,
-            "docs/ROADMAP.md",
-            "| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
-            "| W-1 | feature | Add a port. | |\n",
+            "docs/roadmap/W-1.md",
+            "---\nid: W-1\ntitle: Add a port.\nkind: feature\nproposals: []\n---\n",
         )
         write(
             root,
@@ -1101,13 +1100,53 @@ class ProjectReportTest(unittest.TestCase):
             self.assertNotIn("W-1", gap)
             roadmap = text.split("### Roadmap", 1)[1].split("### Checks", 1)[0]
             self.assertIn(
-                "[W-1](../docs/ROADMAP.md#w-1), feature, roadmap. Add a port.", roadmap
+                "[W-1](../docs/roadmap/W-1.md), feature, roadmap. Add a port.", roadmap
             )
             self.assertIn(
                 "[R-2](../docs/requirements/core.md#r-2), planned. Name the port.", text
             )
             self.assertNotIn("ADR-0001](../docs/adr/ADR-0001.md) (adr)", gap)
             self.assertIn("Hand-editing this file is a defect.", text)
+
+    def test_the_gaps_file_holds_only_the_gap_lists(self):
+        """id: R-207"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.sample(root)
+            text = project_report.build_gaps(root)
+            self.assertTrue(text.startswith("# Project gaps\n"))
+            for heading in (
+                "### Ids with no test",
+                "### Tests with no id",
+                "### Tests whose id is not a requirement",
+            ):
+                self.assertIn(heading, text)
+            self.assertIn("[R-1](../docs/requirements/core.md#r-1) (requirement)", text)
+            self.assertNotIn("test_listens_on_localhost", text)
+            self.assertNotIn("### Roadmap", text)
+            self.assertNotIn("R-2", text)
+
+    def test_the_reviews_count_the_tests_and_the_map_names_them_once(self):
+        """id: R-207"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.sample(root)
+            text, errors = project_report.build(root)
+            self.assertEqual(errors, [])
+            self.assertEqual(text.count("test_listens_on_localhost"), 1)
+            self.assertIn("Proved by: 1 test.", text)
+
+    def test_project_report_writes_the_report_and_the_gaps_file(self):
+        """id: R-207"""
+        report = (ROOT / "skills" / "r-project-report" / "report.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "$(PROJECT_REPORT_CMD) --gaps > build/project-gaps.md.tmp", report
+        )
+        self.assertIn("mv build/project-gaps.md.tmp build/project-gaps.md", report)
+        review = (ROOT / "skills" / "r-review" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("build/project-gaps.md", review)
 
     def test_a_requirement_row_beside_the_adrs_is_a_requirement_a_test_can_name(self):
         """id: R-67"""
@@ -1147,9 +1186,8 @@ class ProjectReportTest(unittest.TestCase):
             )
             write(
                 root,
-                "docs/ROADMAP.md",
-                "| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
-                "| W-1 | defect | divide returns 0 on zero. | |\n",
+                "docs/roadmap/W-1.md",
+                "---\nid: W-1\ntitle: divide returns 0 on zero.\nkind: defect\n---\n",
             )
             write(
                 root,
@@ -1171,7 +1209,7 @@ class ProjectReportTest(unittest.TestCase):
             self.assertNotIn("| W-1 |", proof_map)
             self.assertNotIn("| R-5 |", proof_map)
             self.assertIn(
-                "[W-1](../docs/ROADMAP.md#w-1), defect, roadmap. divide returns 0 on zero.",
+                "[W-1](../docs/roadmap/W-1.md), defect, roadmap. divide returns 0 on zero.",
                 text,
             )
             self.assertNotIn("zero.. Proved", text)
@@ -1391,12 +1429,11 @@ class ReportLinkTest(unittest.TestCase):
             )
             write(
                 root,
-                "docs/ROADMAP.md",
-                "| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
-                '| <a id="w-3"></a>W-3 | feature | Divide. | |\n',
+                "docs/roadmap/W-3.md",
+                "---\nid: W-3\ntitle: Divide.\nkind: feature\n---\n",
             )
             text, _errors = project_report.build(root)
-            self.assertIn("[W-3](../docs/ROADMAP.md#w-3), feature, roadmap.", text)
+            self.assertIn("[W-3](../docs/roadmap/W-3.md), feature, roadmap.", text)
 
     def test_an_anchored_id_cell_is_read_as_the_bare_id(self):
         """id: R-69"""
@@ -1404,13 +1441,12 @@ class ReportLinkTest(unittest.TestCase):
             root = Path(tmp)
             write(
                 root,
-                "docs/ROADMAP.md",
-                "| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
-                '| <a id="w-5"></a>W-5 | question | Later. | |\n',
+                "docs/roadmap/W-5.md",
+                "---\nid: W-5\ntitle: 'Later.'\nkind: question\n---\n",
             )
             rows = requirements.roadmap_rows(root)
             self.assertEqual([row.id for row in rows], ["W-5"])
-            self.assertEqual(rows[0].status, "question")
+            self.assertEqual((rows[0].status, rows[0].title), ("question", "Later."))
             self.assertEqual(requirements.strip_anchor('<a id="w-5"></a>W-5'), "W-5")
 
 
@@ -1573,9 +1609,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn("APM calls them unmanaged", readme)
         self.assertIn("`make apm ARGS='install --force'`", readme)
         self.assertIn("`make ids` fails", readme)
-        self.assertIn("`make id-raise KIND=<kind> TO=<n>`", readme)
+        self.assertIn("`make board-migrate`", readme)
         index = (ROOT / "skills" / "r-record" / "index.mk").read_text(encoding="utf-8")
-        self.assertIn("id-raise:", index)
+        self.assertIn("board-migrate:", index)
         skills = (self.SETUP / "skills.mk").read_text(encoding="utf-8")
         self.assertIn("apm: ##", skills)
 
@@ -3003,7 +3039,8 @@ HELP_GROUP_OF = {
     "toon-check": "Board",
     "ids": "Board",
     "id": "Board",
-    "id-raise": "Board",
+    "roadmap": "Board",
+    "board-migrate": "Board",
     "req": "Board",
     "links": "Board",
     "links-check": "Board",
@@ -3038,6 +3075,7 @@ HELP_GROUP_OF = {
     "workflow-sync": "Delivery",
     "run": "Delivery",
     "stop": "Delivery",
+    "pod-test": "Delivery",
     "apm": "Tools",
     "gh-image": "Tools",
     "gh-token": "Tools",
@@ -3055,6 +3093,7 @@ HELP_GROUP_OF = {
     "install": "Delivery",
     "uninstall": "Delivery",
     "launcher-check": "Delivery",
+    "all": "Delivery",
 }
 TARGET_WITH_HELP = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):.*## ")
 
@@ -3452,6 +3491,44 @@ class LanguageIncludeFileTest(unittest.TestCase):
         self.assertIn("--mount type=image,source=$(BATS_IMAGE)", kcov)
         self.assertIn("destination=$(BATS_MOUNT)", kcov)
         self.assertIn("$(KCOV_IMAGE) kcov", kcov)
+
+    def test_the_shell_template_writes_the_kcov_output_to_a_log(self):
+        """id: R-211"""
+        text = self.read("r-shell/templates/Makefile.shell")
+        coverage = re.search(r"(?ms)^COVERAGE_CMD = (.*?)(?=^\S)", text).group(1)
+        self.assertIn('> "build/logs/kcov-$$name.log" 2>&1', coverage)
+        self.assertIn('cat "build/logs/kcov-$$name.log" >&2', coverage)
+        self.assertIn("exit 1", coverage)
+
+    def test_each_package_install_of_a_containerfile_template_is_quiet(self):
+        """id: R-209"""
+        templates = sorted(
+            (ROOT / "skills").glob("*/templates/Containerfile*")
+        ) + sorted((ROOT / "skills").glob("*/templates/**/Containerfile*"))
+        self.assertTrue(templates)
+        for path in templates:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "apt-get install" in line or "apt-get update" in line:
+                    self.assertIn("> /dev/null", line, path)
+                if "pip install" in line:
+                    self.assertIn("pip install -q", line, path)
+                if "apk add" in line:
+                    self.assertIn("apk add -q", line, path)
+
+    def test_image_and_pod_test_write_their_output_to_a_log(self):
+        """id: R-210"""
+        text = self.read("r-github-pipeline/container.mk")
+        for target in ("image", "pod-test"):
+            recipe = re.search(rf"(?m)^{target}: ## .*\n((?:\t.*\n)+)", text)
+            self.assertIsNotNone(recipe, target)
+            self.assertEqual(
+                recipe.group(1).strip(),
+                f"+@$(call LOG_RUN,{target},_container-{target})",
+                target,
+            )
+            self.assertRegex(text, rf"(?m)^_container-{target}:")
+        self.assertIn("_container-pod-test: POD = $(POD_TEST_POD)", text)
+        self.assertIn("_container-pod-test: image", text)
 
     def test_the_pipeline_node_template_gives_node_mk_the_image_it_needs(self):
         """id: R-122"""

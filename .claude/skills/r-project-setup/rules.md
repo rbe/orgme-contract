@@ -20,7 +20,7 @@ Board:
 - An architecture decision record (ADR) in `docs/adr/` is an architecture or development rule. An ADR with the status `Accepted` is a rule for every change.
 - If the repository keeps `docs/requirements/` and no `docs/adr/`, a row of those files replaces an ADR, and a planned row replaces a roadmap row. Where a step names `docs/adr/index.toon`, read `docs/requirements-index.toon` in such a repository. For each row that names a part that the change touches, run `make req ID=<ids>`.
 - Write one line for each `check` row of `docs/skill-index.toon`, or `checks: none installed`. For a subskill that is not installed, write `<name>: not installed`. A row without a line fails the step.
-- Read committed `make toon` indexes without a run. Hand-editing a file that a Make target writes is a defect.
+- Run `make toon` before you read `docs/adr/index.toon` or `docs/requirements-index.toon`. Hand-editing a file that a Make target writes is a defect.
 
 Gates:
 
@@ -34,7 +34,7 @@ Gates:
 
 ## Agents
 
-A strong model, Fable or Opus, discusses, plans, orchestrates, and reviews. Sonnet implements normal work. Haiku implements mechanical work. Each brief names the files the agent owns and the check that accepts the work. The reviewing model runs the checks itself and re-checks each claim of an agent. If a Sonnet agent fails twice on one step, the orchestrator takes over or asks the owner, and the history file names the escalation. A skill file names no model and has no `model:` field. An agent file in `.claude/agents/` names a model alias.
+A strong model discusses, plans, orchestrates, and reviews. That model is Opus, and Fable only when the owner asks for Fable. Sonnet implements normal work. Haiku implements mechanical work. Each brief names the files the agent owns and the check that accepts the work. The reviewing model runs the checks itself and re-checks each claim of an agent. If a Sonnet agent fails twice on one step, the orchestrator takes over or asks the owner, and the history file names the escalation. A skill file names no model and has no `model:` field. An agent file in `.claude/agents/` names a model alias.
 
 ## Communication contract
 
