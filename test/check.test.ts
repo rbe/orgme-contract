@@ -178,3 +178,38 @@ describe("checkOpenApi rule 7: OpenAPI and bearer token", () => {
     ]);
   });
 });
+
+describe("checkOpenApi rule 13: search", () => {
+  it("finds nothing when a subsystem has no search", () => {
+    const doc = contractCopy();
+    delete doc.paths["/search"];
+    delete doc.components.schemas.Health.properties.search;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with search but no GET /search", () => {
+    const doc = contractCopy();
+    delete doc.paths["/search"];
+    expect(texts(doc)).toEqual([
+      'GET /search: is missing, but GET /health has "search" (ADR-0001 rule 13)',
+    ]);
+  });
+
+  it("finds a GET /search that health does not announce", () => {
+    const doc = contractCopy();
+    delete doc.components.schemas.Health.properties.search;
+    expect(texts(doc)).toEqual(['GET /health 200: has no property "search" (ADR-0001 rule 13)']);
+  });
+
+  it("finds a search without q, without 400, and a hit without href", () => {
+    const doc = contractCopy();
+    doc.paths["/search"].get.parameters = [];
+    delete doc.paths["/search"].get.responses["400"];
+    doc.components.schemas.SearchHit.required = ["title", "text"];
+    expect(texts(doc)).toEqual([
+      "GET /search: has no query parameter q (ADR-0001 rule 13)",
+      "GET /search: has no 400 answer for an empty q (ADR-0001 rule 13)",
+      'GET /search 200 hits[]: does not require "href" (ADR-0001 rule 13)',
+    ]);
+  });
+});
