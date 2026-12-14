@@ -9,6 +9,8 @@ export interface Health {
   name: string;
   version: string;
   contract: number;
+  /** Rule 13: true when the subsystem answers GET /search. */
+  search?: boolean;
 }
 
 /** Rule 3: the body of every answer with a status of 400 or more. */
@@ -35,6 +37,25 @@ export interface JobState<Result = unknown> {
   result: Result | null;
   /** Set when state is "failed". */
   error: string | null;
+}
+
+/** Rule 13: the route of the optional search, with the words in the query parameter q. */
+export const SEARCH_PATH = "/search";
+
+/** Rule 13: the most hits that GET /search answers. */
+export const MAX_SEARCH_HITS = 20;
+
+/** Rule 13: one record that GET /search found. */
+export interface SearchHit {
+  title: string;
+  text: string;
+  /** The page of the record, relative to the mount place of the UI package. */
+  href: string;
+}
+
+/** Rule 13: the body of GET /search. */
+export interface SearchHits {
+  hits: SearchHit[];
 }
 
 /** Rule 5: the variable that names the token file. */

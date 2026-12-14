@@ -5,7 +5,11 @@
     "version": "4",
     "description": "The routes and bodies that every OrgMe subsystem has (docs/adr/ADR-0001.md). A subsystem copies these into its own shared/openapi.json and adds its own routes."
   },
-  "security": [{ "bearerAuth": [] }],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
   "paths": {
     "/health": {
       "get": {
@@ -15,10 +19,16 @@
           "200": {
             "description": "The subsystem runs.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/Health" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
         }
       }
     },
@@ -27,21 +37,79 @@
         "operationId": "getJob",
         "summary": "State, progress, and result of one job",
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "The state of the job.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/JobState" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobState"
+                }
+              }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "No job has this id.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
             }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "search",
+        "summary": "Rule 13, optional: the records that hold the words of q, at most 20",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The hits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchHits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "q is empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }
@@ -59,10 +127,19 @@
       "Unauthorized": {
         "description": "The header Authorization: Bearer <token> is missing or wrong.",
         "headers": {
-          "WWW-Authenticate": { "schema": { "type": "string", "const": "Bearer" } }
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "const": "Bearer"
+            }
+          }
         },
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorBody"
+            }
+          }
         }
       }
     },
@@ -71,34 +148,95 @@
         "type": "object",
         "required": ["name", "version", "contract"],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "version": { "type": "string", "minLength": 1 },
-          "contract": { "type": "integer", "minimum": 1 }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contract": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "search": {
+            "type": "boolean",
+            "description": "Rule 13: true when the subsystem answers GET /search."
+          }
         }
       },
       "ErrorBody": {
         "type": "object",
         "required": ["error"],
         "properties": {
-          "error": { "type": "string", "minLength": 1 }
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "JobStarted": {
         "type": "object",
         "required": ["id"],
         "properties": {
-          "id": { "type": "string", "minLength": 1 }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "JobState": {
         "type": "object",
         "required": ["id", "state", "progress", "result", "error"],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "state": { "type": "string", "enum": ["queued", "running", "done", "failed"] },
-          "progress": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": ["queued", "running", "done", "failed"]
+          },
+          "progress": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 1
+          },
           "result": {},
-          "error": { "type": ["string", "null"] }
+          "error": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "SearchHit": {
+        "type": "object",
+        "required": ["title", "text", "href"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The page of the record, relative to the mount place of the UI package."
+          }
+        }
+      },
+      "SearchHits": {
+        "type": "object",
+        "required": ["hits"],
+        "properties": {
+          "hits": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            }
+          }
         }
       }
     }

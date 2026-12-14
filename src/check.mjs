@@ -5,6 +5,7 @@
 const METHODS = ["get", "put", "post", "delete", "patch", "head", "options", "trace"];
 const JOB_STATES = ["queued", "running", "done", "failed"];
 const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
+const SEARCH_HIT_FIELDS = ["title", "text", "href"];
 
 /**
  * @typedef {Record<string, any>} Json
@@ -14,7 +15,7 @@ const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
 
 /**
  * Returns one finding for each place where an OpenAPI document breaks rules
- * 2, 3, 4, or 7 of the contract. An empty list means the document follows them.
+ * 2, 3, 4, 7, or 13 of the contract. An empty list means the document follows them.
  * @param {Json} doc
  * @returns {Finding[]}
  */
@@ -26,6 +27,7 @@ export function checkOpenApi(doc) {
     ...checkErrorBodies(doc),
     ...checkJobRoutes(doc),
     ...checkBearerSecurity(doc),
+    ...checkSearchRoute(doc),
   ];
 }
 
@@ -105,6 +107,43 @@ function checkJobStateRoute(doc) {
   const states = resolve(doc, propertiesOf(doc, schema).state)?.enum;
   if (!sameSet(states, JOB_STATES)) {
     findings.push(finding(4, where, `"state" is not one of ${JOB_STATES.join(", ")}`));
+  }
+  return findings;
+}
+
+/**
+ * Rule 13: a health body with "search" needs GET /search, and GET /search
+ * takes q and answers the hits.
+ * @param {Json} doc @returns {Finding[]}
+ */
+function checkSearchRoute(doc) {
+  const operation = doc.paths?.["/search"]?.get;
+  const health = jsonSchema(doc, doc.paths?.["/health"]?.get?.responses?.["200"]);
+  const announced = health ? "search" in propertiesOf(doc, health) : false;
+  if (!isObject(operation)) {
+    return announced
+      ? [finding(13, "GET /search", 'is missing, but GET /health has "search"')]
+      : [];
+  }
+  const findings = [];
+  if (health && !announced)
+    findings.push(finding(13, "GET /health 200", 'has no property "search"'));
+  const parameters = (operation.parameters ?? []).map((/** @type {Json} */ p) => resolve(doc, p));
+  if (!parameters.some((/** @type {Json} */ p) => p?.name === "q" && p?.in === "query")) {
+    findings.push(finding(13, "GET /search", "has no query parameter q"));
+  }
+  if (!operation.responses?.["400"]) {
+    findings.push(finding(13, "GET /search", "has no 400 answer for an empty q"));
+  }
+  const where = "GET /search 200";
+  const schema = jsonSchema(doc, operation.responses?.["200"]);
+  if (!schema) return [...findings, finding(13, where, "has no JSON body")];
+  const listFindings = requireProperty(doc, schema, "hits", "array", 13, where);
+  if (listFindings.length > 0) return [...findings, ...listFindings];
+  const item = resolve(doc, resolve(doc, propertiesOf(doc, schema).hits)?.items);
+  if (!isObject(item)) return [...findings, finding(13, where, '"hits" has no item schema')];
+  for (const field of SEARCH_HIT_FIELDS) {
+    findings.push(...requireProperty(doc, item, field, "string", 13, `${where} hits[]`));
   }
   return findings;
 }
