@@ -113,6 +113,57 @@
           }
         }
       }
+    },
+    "/timeline": {
+      "get": {
+        "operationId": "timeline",
+        "summary": "Rule 14, optional: the records of the days from to to, newest first, at most 200",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineItems"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date is missing or wrong, or from is after to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -163,6 +214,10 @@
           "search": {
             "type": "boolean",
             "description": "Rule 13: true when the subsystem answers GET /search."
+          },
+          "timeline": {
+            "type": "boolean",
+            "description": "Rule 14: true when the subsystem answers GET /timeline."
           }
         }
       },
@@ -235,6 +290,41 @@
             "maxItems": 20,
             "items": {
               "$ref": "#/components/schemas/SearchHit"
+            }
+          }
+        }
+      },
+      "TimelineItem": {
+        "type": "object",
+        "required": ["date", "title", "text", "href"],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day of the record, as YYYY-MM-DD."
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The page of the record, relative to the mount place of the UI package."
+          }
+        }
+      },
+      "TimelineItems": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/TimelineItem"
             }
           }
         }

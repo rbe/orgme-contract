@@ -1,11 +1,13 @@
 // id: ADR-0001
-// Proves rules 1, 4, 5, 6, 8, and 12 of docs/adr/ADR-0001.md: the TypeScript
+// Proves rules 1, 4, 5, 6, 8, 12, 13, and 14 of docs/adr/ADR-0001.md: the TypeScript
 // constants match the ADR and the OpenAPI file.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
 import {
   CONTRACT_VERSION,
   JOB_STATES,
+  MAX_SEARCH_HITS,
+  MAX_TIMELINE_ITEMS,
   ORGME_PORTS,
   SUBSYSTEM_DIR_VARIABLE,
   SUBSYSTEM_PORTS,
@@ -51,5 +53,11 @@ describe("contract constants", () => {
       ernaehrung: 4174,
       emailtodisk: 8447,
     });
+  });
+
+  it("has the same most hits and items in TypeScript and in the OpenAPI file", () => {
+    const schemas = contract.components.schemas;
+    expect(MAX_SEARCH_HITS).toBe(schemas.SearchHits.properties.hits.maxItems);
+    expect(MAX_TIMELINE_ITEMS).toBe(schemas.TimelineItems.properties.items.maxItems);
   });
 });
