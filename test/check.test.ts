@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 2, 3, 4, 7, and 10 of docs/adr/ADR-0001.md: the check finds
+// Proves rules 2, 3, 4, 7, 10, 13, and 14 of docs/adr/ADR-0001.md: the check finds
 // each break of the contract and finds nothing in a file that follows it.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -211,5 +211,46 @@ describe("checkOpenApi rule 13: search", () => {
       "GET /search: has no 400 answer for an empty q (ADR-0001 rule 13)",
       'GET /search 200 hits[]: does not require "href" (ADR-0001 rule 13)',
     ]);
+  });
+});
+
+describe("checkOpenApi rule 14: timeline", () => {
+  it("finds nothing when a subsystem has no timeline", () => {
+    const doc = contractCopy();
+    delete doc.paths["/timeline"];
+    delete doc.components.schemas.Health.properties.timeline;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with timeline but no GET /timeline", () => {
+    const doc = contractCopy();
+    delete doc.paths["/timeline"];
+    expect(texts(doc)).toEqual([
+      'GET /timeline: is missing, but GET /health has "timeline" (ADR-0001 rule 14)',
+    ]);
+  });
+
+  it("finds a GET /timeline that health does not announce", () => {
+    const doc = contractCopy();
+    delete doc.components.schemas.Health.properties.timeline;
+    expect(texts(doc)).toEqual(['GET /health 200: has no property "timeline" (ADR-0001 rule 14)']);
+  });
+
+  it("finds a timeline without to, without 400, and an item without date", () => {
+    const doc = contractCopy();
+    doc.paths["/timeline"].get.parameters = [{ name: "from", in: "query" }];
+    delete doc.paths["/timeline"].get.responses["400"];
+    doc.components.schemas.TimelineItem.required = ["title", "text", "href"];
+    expect(texts(doc)).toEqual([
+      "GET /timeline: has no query parameter to (ADR-0001 rule 14)",
+      "GET /timeline: has no 400 answer for a wrong date (ADR-0001 rule 14)",
+      'GET /timeline 200 items[]: does not require "date" (ADR-0001 rule 14)',
+    ]);
+  });
+
+  it("finds a timeline body without the list of items", () => {
+    const doc = contractCopy();
+    doc.components.schemas.TimelineItems.required = [];
+    expect(texts(doc)).toEqual(['GET /timeline 200: does not require "items" (ADR-0001 rule 14)']);
   });
 });

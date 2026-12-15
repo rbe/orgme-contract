@@ -11,6 +11,8 @@ export interface Health {
   contract: number;
   /** Rule 13: true when the subsystem answers GET /search. */
   search?: boolean;
+  /** Rule 14: true when the subsystem answers GET /timeline. */
+  timeline?: boolean;
 }
 
 /** Rule 3: the body of every answer with a status of 400 or more. */
@@ -56,6 +58,27 @@ export interface SearchHit {
 /** Rule 13: the body of GET /search. */
 export interface SearchHits {
   hits: SearchHit[];
+}
+
+/** Rule 14: the route of the optional timeline, with the days in the query parameters from and to. */
+export const TIMELINE_PATH = "/timeline";
+
+/** Rule 14: the most items that GET /timeline answers. */
+export const MAX_TIMELINE_ITEMS = 200;
+
+/** Rule 14: one record on a day of the timeline. */
+export interface TimelineItem {
+  /** The day of the record, as YYYY-MM-DD. */
+  date: string;
+  title: string;
+  text: string;
+  /** The page of the record, relative to the mount place of the UI package. */
+  href: string;
+}
+
+/** Rule 14: the body of GET /timeline. */
+export interface TimelineItems {
+  items: TimelineItem[];
 }
 
 /** Rule 5: the variable that names the token file. */

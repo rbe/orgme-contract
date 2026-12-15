@@ -6,6 +6,7 @@ const METHODS = ["get", "put", "post", "delete", "patch", "head", "options", "tr
 const JOB_STATES = ["queued", "running", "done", "failed"];
 const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
 const SEARCH_HIT_FIELDS = ["title", "text", "href"];
+const TIMELINE_ITEM_FIELDS = ["date", "title", "text", "href"];
 
 /**
  * @typedef {Record<string, any>} Json
@@ -15,7 +16,7 @@ const SEARCH_HIT_FIELDS = ["title", "text", "href"];
 
 /**
  * Returns one finding for each place where an OpenAPI document breaks rules
- * 2, 3, 4, 7, or 13 of the contract. An empty list means the document follows them.
+ * 2, 3, 4, 7, 13, or 14 of the contract. An empty list means the document follows them.
  * @param {Json} doc
  * @returns {Finding[]}
  */
@@ -27,7 +28,8 @@ export function checkOpenApi(doc) {
     ...checkErrorBodies(doc),
     ...checkJobRoutes(doc),
     ...checkBearerSecurity(doc),
-    ...checkSearchRoute(doc),
+    ...checkOptionalRoute(doc, SEARCH_ROUTE),
+    ...checkOptionalRoute(doc, TIMELINE_ROUTE),
   ];
 }
 
@@ -112,40 +114,79 @@ function checkJobStateRoute(doc) {
 }
 
 /**
- * Rule 13: a health body with "search" needs GET /search, and GET /search
- * takes q and answers the hits.
- * @param {Json} doc @returns {Finding[]}
+ * @typedef {{ rule: number, path: string, flag: string, query: string[],
+ *   badInput: string, list: string, fields: string[] }} OptionalRoute
  */
-function checkSearchRoute(doc) {
-  const operation = doc.paths?.["/search"]?.get;
+
+/** Rule 13: GET /search takes q and answers the hits. @type {OptionalRoute} */
+const SEARCH_ROUTE = {
+  rule: 13,
+  path: "/search",
+  flag: "search",
+  query: ["q"],
+  badInput: "an empty q",
+  list: "hits",
+  fields: SEARCH_HIT_FIELDS,
+};
+
+/** Rule 14: GET /timeline takes from and to and answers the items. @type {OptionalRoute} */
+const TIMELINE_ROUTE = {
+  rule: 14,
+  path: "/timeline",
+  flag: "timeline",
+  query: ["from", "to"],
+  badInput: "a wrong date",
+  list: "items",
+  fields: TIMELINE_ITEM_FIELDS,
+};
+
+/**
+ * Rules 13 and 14: a health body with the flag of an optional route needs the
+ * route, and the route takes its query parameters and answers its list.
+ * @param {Json} doc @param {OptionalRoute} route @returns {Finding[]}
+ */
+function checkOptionalRoute(doc, route) {
+  const { rule, path, flag } = route;
+  const operation = doc.paths?.[path]?.get;
   const health = jsonSchema(doc, doc.paths?.["/health"]?.get?.responses?.["200"]);
-  const announced = health ? "search" in propertiesOf(doc, health) : false;
+  const announced = health ? flag in propertiesOf(doc, health) : false;
   if (!isObject(operation)) {
     return announced
-      ? [finding(13, "GET /search", 'is missing, but GET /health has "search"')]
+      ? [finding(rule, `GET ${path}`, `is missing, but GET /health has "${flag}"`)]
       : [];
   }
   const findings = [];
   if (health && !announced)
-    findings.push(finding(13, "GET /health 200", 'has no property "search"'));
+    findings.push(finding(rule, "GET /health 200", `has no property "${flag}"`));
   const parameters = (operation.parameters ?? []).map((/** @type {Json} */ p) => resolve(doc, p));
-  if (!parameters.some((/** @type {Json} */ p) => p?.name === "q" && p?.in === "query")) {
-    findings.push(finding(13, "GET /search", "has no query parameter q"));
+  for (const name of route.query) {
+    if (!parameters.some((/** @type {Json} */ p) => p?.name === name && p?.in === "query")) {
+      findings.push(finding(rule, `GET ${path}`, `has no query parameter ${name}`));
+    }
   }
   if (!operation.responses?.["400"]) {
-    findings.push(finding(13, "GET /search", "has no 400 answer for an empty q"));
+    findings.push(finding(rule, `GET ${path}`, `has no 400 answer for ${route.badInput}`));
   }
-  const where = "GET /search 200";
+  return [...findings, ...checkListBody(doc, operation, route)];
+}
+
+/**
+ * Rules 13 and 14: the 200 body of an optional route holds the list, and each
+ * item requires the string fields of the rule.
+ * @param {Json} doc @param {Json} operation @param {OptionalRoute} route @returns {Finding[]}
+ */
+function checkListBody(doc, operation, route) {
+  const { rule, list } = route;
+  const where = `GET ${route.path} 200`;
   const schema = jsonSchema(doc, operation.responses?.["200"]);
-  if (!schema) return [...findings, finding(13, where, "has no JSON body")];
-  const listFindings = requireProperty(doc, schema, "hits", "array", 13, where);
-  if (listFindings.length > 0) return [...findings, ...listFindings];
-  const item = resolve(doc, resolve(doc, propertiesOf(doc, schema).hits)?.items);
-  if (!isObject(item)) return [...findings, finding(13, where, '"hits" has no item schema')];
-  for (const field of SEARCH_HIT_FIELDS) {
-    findings.push(...requireProperty(doc, item, field, "string", 13, `${where} hits[]`));
-  }
-  return findings;
+  if (!schema) return [finding(rule, where, "has no JSON body")];
+  const listFindings = requireProperty(doc, schema, list, "array", rule, where);
+  if (listFindings.length > 0) return listFindings;
+  const item = resolve(doc, resolve(doc, propertiesOf(doc, schema)[list])?.items);
+  if (!isObject(item)) return [finding(rule, where, `"${list}" has no item schema`)];
+  return route.fields.flatMap((field) =>
+    requireProperty(doc, item, field, "string", rule, `${where} ${list}[]`),
+  );
 }
 
 /** @param {Json} doc @returns {Finding[]} */
