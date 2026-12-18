@@ -164,6 +164,213 @@
           }
         }
       }
+    },
+    "/export": {
+      "get": {
+        "operationId": "export",
+        "summary": "Rule 15, optional: the files of one record, at most 20",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record and its files.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "path is missing or leaves the records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No record has this path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/import": {
+      "post": {
+        "operationId": "startImport",
+        "summary": "Rule 16, optional: announce one record and its files",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The import waits for its files.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not an ImportRequest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/import/{id}/files/{name}": {
+      "put": {
+        "operationId": "importFile",
+        "summary": "Rule 16, optional: the bytes of one announced file, with Content-Length equal to its size",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The file is stored."
+          },
+          "400": {
+            "description": "The length differs from the announced size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No import or no announced file has this id or name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/import/{id}/done": {
+      "post": {
+        "operationId": "finishImport",
+        "summary": "Rule 16, optional: file the record once every announced file is stored",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDone"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No import has this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A file is still missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -218,6 +425,14 @@
           "timeline": {
             "type": "boolean",
             "description": "Rule 14: true when the subsystem answers GET /timeline."
+          },
+          "export": {
+            "type": "boolean",
+            "description": "Rule 15: true when the subsystem answers GET /export."
+          },
+          "import": {
+            "type": "boolean",
+            "description": "Rule 16: true when the subsystem takes files with POST /import."
           }
         }
       },
@@ -326,6 +541,101 @@
             "items": {
               "$ref": "#/components/schemas/TimelineItem"
             }
+          }
+        }
+      },
+      "ExportFile": {
+        "type": "object",
+        "required": ["name", "href", "size"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "A plain file name: no slash, no backslash, no dot at the start."
+          },
+          "href": {
+            "type": "string",
+            "minLength": 2,
+            "description": "The API path that answers the bytes, starting with /."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ExportRecord": {
+        "type": "object",
+        "required": ["title", "files"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/ExportFile"
+            }
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "required": ["source", "title", "files"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["name", "size"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "A plain file name: no slash, no backslash, no dot at the start."
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "ImportStarted": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ImportDone": {
+        "type": "object",
+        "required": ["title", "href"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The page of the new record, relative to the mount place of the UI package."
           }
         }
       }

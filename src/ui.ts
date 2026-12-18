@@ -13,10 +13,31 @@ export interface SubsystemNavGroup {
   items: { id: string; label: string; href: string; disabled?: boolean }[];
 }
 
+/** A subsystem that takes records (rule 16), as the shell offers it to a page. */
+export interface SendTarget {
+  name: string;
+  title: string;
+}
+
+/** What the shell answers after it sent records to another subsystem. */
+export interface SendResult {
+  sent: { path: string; title: string; href: string }[];
+  problems: { path: string; detail: string }[];
+}
+
+/** Rule 9: how a page sends its records to another subsystem through the shell. */
+export interface SubsystemSend {
+  targets: SendTarget[];
+  /** Sends the records of paths (the path of GET /export of rule 15) to the subsystem target. */
+  send: (target: string, paths: string[]) => Promise<SendResult>;
+}
+
 /** The props that the shell gives each page of a UI package. */
 export interface SubsystemPageProps {
   /** The start of the URL of the API of the subsystem, without a slash at the end. */
   apiBase: string;
+  /** Set by a shell when the subsystem exports (rule 15) and another subsystem imports (rule 16). */
+  sendTo?: SubsystemSend;
 }
 
 /** One page of a UI package. path is relative to where the shell mounts the package. */
