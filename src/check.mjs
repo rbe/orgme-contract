@@ -7,6 +7,7 @@ const JOB_STATES = ["queued", "running", "done", "failed"];
 const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
 const SEARCH_HIT_FIELDS = ["title", "text", "href"];
 const TIMELINE_ITEM_FIELDS = ["date", "title", "text", "href"];
+const EXPORT_FILE_FIELDS = ["name", "href"];
 
 /**
  * @typedef {Record<string, any>} Json
@@ -16,7 +17,7 @@ const TIMELINE_ITEM_FIELDS = ["date", "title", "text", "href"];
 
 /**
  * Returns one finding for each place where an OpenAPI document breaks rules
- * 2, 3, 4, 7, 13, or 14 of the contract. An empty list means the document follows them.
+ * 2, 3, 4, 7, 13, 14, 15, or 16 of the contract. An empty list means the document follows them.
  * @param {Json} doc
  * @returns {Finding[]}
  */
@@ -30,6 +31,8 @@ export function checkOpenApi(doc) {
     ...checkBearerSecurity(doc),
     ...checkOptionalRoute(doc, SEARCH_ROUTE),
     ...checkOptionalRoute(doc, TIMELINE_ROUTE),
+    ...checkOptionalRoute(doc, EXPORT_ROUTE),
+    ...checkImportRoutes(doc),
   ];
 }
 
@@ -139,6 +142,63 @@ const TIMELINE_ROUTE = {
   list: "items",
   fields: TIMELINE_ITEM_FIELDS,
 };
+
+/** Rule 15: GET /export takes path and answers the files of one record. @type {OptionalRoute} */
+const EXPORT_ROUTE = {
+  rule: 15,
+  path: "/export",
+  flag: "export",
+  query: ["path"],
+  badInput: "a missing path",
+  list: "files",
+  fields: EXPORT_FILE_FIELDS,
+};
+
+/** Rule 16: the three routes of an import, each with its status and the JSON field it answers. */
+const IMPORT_STEPS = [
+  { method: "post", path: "/import", status: "201", field: "id" },
+  { method: "put", path: "/import/{id}/files/{name}", status: "204", field: "" },
+  { method: "post", path: "/import/{id}/done", status: "200", field: "href" },
+];
+
+/**
+ * Rule 16: a health body with "import" needs the three routes of an import,
+ * and the routes need the flag.
+ * @param {Json} doc @returns {Finding[]}
+ */
+function checkImportRoutes(doc) {
+  const health = jsonSchema(doc, doc.paths?.["/health"]?.get?.responses?.["200"]);
+  const announced = health ? "import" in propertiesOf(doc, health) : false;
+  const present = IMPORT_STEPS.filter((s) => isObject(doc.paths?.[s.path]?.[s.method]));
+  if (present.length === 0) {
+    return announced
+      ? [finding(16, "POST /import", 'is missing, but GET /health has "import"')]
+      : [];
+  }
+  const findings = [];
+  if (health && !announced)
+    findings.push(finding(16, "GET /health 200", 'has no property "import"'));
+  for (const step of IMPORT_STEPS) {
+    const where = `${step.method.toUpperCase()} ${step.path}`;
+    const operation = doc.paths?.[step.path]?.[step.method];
+    if (!isObject(operation)) {
+      findings.push(finding(16, where, "is missing"));
+      continue;
+    }
+    if (!operation.responses?.[step.status]) {
+      findings.push(finding(16, where, `has no ${step.status} answer`));
+      continue;
+    }
+    if (!step.field) continue;
+    const schema = jsonSchema(doc, operation.responses[step.status]);
+    if (!schema) findings.push(finding(16, `${where} ${step.status}`, "has no JSON body"));
+    else
+      findings.push(
+        ...requireProperty(doc, schema, step.field, "string", 16, `${where} ${step.status}`),
+      );
+  }
+  return findings;
+}
 
 /**
  * Rules 13 and 14: a health body with the flag of an optional route needs the

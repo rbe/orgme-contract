@@ -13,6 +13,10 @@ export interface Health {
   search?: boolean;
   /** Rule 14: true when the subsystem answers GET /timeline. */
   timeline?: boolean;
+  /** Rule 15: true when the subsystem answers GET /export. */
+  export?: boolean;
+  /** Rule 16: true when the subsystem takes files with POST /import. */
+  import?: boolean;
 }
 
 /** Rule 3: the body of every answer with a status of 400 or more. */
@@ -79,6 +83,65 @@ export interface TimelineItem {
 /** Rule 14: the body of GET /timeline. */
 export interface TimelineItems {
   items: TimelineItem[];
+}
+
+/** Rule 15: the route that gives the files of one record, with the record in the query parameter path. */
+export const EXPORT_PATH = "/export";
+
+/** Rule 15: the most files of one record. */
+export const MAX_EXPORT_FILES = 20;
+
+/** Rule 15: one file of a record. */
+export interface ExportFile {
+  /** A plain file name: no slash, no backslash, and no dot at the start. */
+  name: string;
+  /** The API path that answers the bytes of the file, from the root of the API, starting with "/". */
+  href: string;
+  size: number;
+}
+
+/** Rule 15: the body of GET /export. */
+export interface ExportRecord {
+  title: string;
+  files: ExportFile[];
+}
+
+/** Rule 16: the route that starts an import. */
+export const IMPORT_PATH = "/import";
+
+/** Rule 16: the body of POST /import. */
+export interface ImportRequest {
+  /** The name of the subsystem that gives the record. */
+  source: string;
+  title: string;
+  files: { name: string; size: number }[];
+}
+
+/** Rule 16: the body of the 201 answer of POST /import. */
+export interface ImportStarted {
+  id: string;
+}
+
+/** Rule 16: the body of POST /import/{id}/done. */
+export interface ImportDone {
+  title: string;
+  /** The page of the new record, relative to the mount place of the UI package. */
+  href: string;
+}
+
+/** Rule 16: how long a subsystem keeps an import that is not done, in seconds. */
+export const IMPORT_TTL_SECONDS = 3600;
+
+/** True when name is a plain file name of rules 15 and 16. */
+export function isPlainFileName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name.length <= 255 &&
+    !name.startsWith(".") &&
+    !name.includes("/") &&
+    !name.includes("\\") &&
+    !name.includes(String.fromCharCode(0))
+  );
 }
 
 /** Rule 5: the variable that names the token file. */

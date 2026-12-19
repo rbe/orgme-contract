@@ -1,5 +1,8 @@
 export * from "./contract.ts";
 export type {
+  SendResult,
+  SendTarget,
+  SubsystemSend,
   SubsystemNavGroup,
   SubsystemPageProps,
   SubsystemRoute,

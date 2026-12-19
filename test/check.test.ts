@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 2, 3, 4, 7, 10, 13, and 14 of docs/adr/ADR-0001.md: the check finds
+// Proves rules 2, 3, 4, 7, 10, 13, 14, 15, and 16 of docs/adr/ADR-0001.md: the check finds
 // each break of the contract and finds nothing in a file that follows it.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -252,5 +252,71 @@ describe("checkOpenApi rule 14: timeline", () => {
     const doc = contractCopy();
     doc.components.schemas.TimelineItems.required = [];
     expect(texts(doc)).toEqual(['GET /timeline 200: does not require "items" (ADR-0001 rule 14)']);
+  });
+});
+
+describe("checkOpenApi rule 15: export", () => {
+  it("finds nothing when a subsystem has no export", () => {
+    const doc = contractCopy();
+    delete doc.paths["/export"];
+    delete doc.components.schemas.Health.properties.export;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with export but no GET /export", () => {
+    const doc = contractCopy();
+    delete doc.paths["/export"];
+    expect(texts(doc)).toEqual([
+      'GET /export: is missing, but GET /health has "export" (ADR-0001 rule 15)',
+    ]);
+  });
+
+  it("finds an export without path and a file without href", () => {
+    const doc = contractCopy();
+    doc.paths["/export"].get.parameters = [];
+    doc.components.schemas.ExportFile.required = ["name", "size"];
+    expect(texts(doc)).toEqual([
+      "GET /export: has no query parameter path (ADR-0001 rule 15)",
+      'GET /export 200 files[]: does not require "href" (ADR-0001 rule 15)',
+    ]);
+  });
+});
+
+describe("checkOpenApi rule 16: import", () => {
+  it("finds nothing when a subsystem has no import", () => {
+    const doc = contractCopy();
+    delete doc.paths["/import"];
+    delete doc.paths["/import/{id}/files/{name}"];
+    delete doc.paths["/import/{id}/done"];
+    delete doc.components.schemas.Health.properties.import;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with import but no import route", () => {
+    const doc = contractCopy();
+    delete doc.paths["/import"];
+    delete doc.paths["/import/{id}/files/{name}"];
+    delete doc.paths["/import/{id}/done"];
+    expect(texts(doc)).toEqual([
+      'POST /import: is missing, but GET /health has "import" (ADR-0001 rule 16)',
+    ]);
+  });
+
+  it("finds import routes that health does not announce", () => {
+    const doc = contractCopy();
+    delete doc.components.schemas.Health.properties.import;
+    expect(texts(doc)).toEqual(['GET /health 200: has no property "import" (ADR-0001 rule 16)']);
+  });
+
+  it("finds a missing step, a missing status, and a done body without href", () => {
+    const doc = contractCopy();
+    delete doc.paths["/import/{id}/files/{name}"];
+    delete doc.paths["/import"].post.responses["201"];
+    doc.components.schemas.ImportDone.required = ["title"];
+    expect(texts(doc)).toEqual([
+      "POST /import: has no 201 answer (ADR-0001 rule 16)",
+      "PUT /import/{id}/files/{name}: is missing (ADR-0001 rule 16)",
+      'POST /import/{id}/done 200: does not require "href" (ADR-0001 rule 16)',
+    ]);
   });
 });

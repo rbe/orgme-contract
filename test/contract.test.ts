@@ -1,11 +1,12 @@
 // id: ADR-0001
-// Proves rules 1, 4, 5, 6, 8, 12, 13, and 14 of docs/adr/ADR-0001.md: the TypeScript
+// Proves rules 1, 4, 5, 6, 8, 12, 13, 14, 15, and 16 of docs/adr/ADR-0001.md: the TypeScript
 // constants match the ADR and the OpenAPI file.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
 import {
   CONTRACT_VERSION,
   JOB_STATES,
+  MAX_EXPORT_FILES,
   MAX_SEARCH_HITS,
   MAX_TIMELINE_ITEMS,
   ORGME_PORTS,
@@ -15,6 +16,7 @@ import {
   TLS_KEY_FILE,
   TOKEN_FILE_NAME,
   TOKEN_FILE_VARIABLE,
+  isPlainFileName,
 } from "../src/index.ts";
 
 describe("contract constants", () => {
@@ -59,5 +61,18 @@ describe("contract constants", () => {
     const schemas = contract.components.schemas;
     expect(MAX_SEARCH_HITS).toBe(schemas.SearchHits.properties.hits.maxItems);
     expect(MAX_TIMELINE_ITEMS).toBe(schemas.TimelineItems.properties.items.maxItems);
+  });
+
+  it("has the most files of an export in TypeScript and in the OpenAPI file", () => {
+    const schemas = contract.components.schemas;
+    expect(MAX_EXPORT_FILES).toBe(schemas.ExportRecord.properties.files.maxItems);
+    expect(MAX_EXPORT_FILES).toBe(schemas.ImportRequest.properties.files.maxItems);
+  });
+
+  it("accepts only a plain file name for export and import", () => {
+    expect(isPlainFileName("Talk [x].mp4")).toBe(true);
+    for (const name of ["", ".hidden", "a/b.mp4", "a\\b.mp4", "x\u0000y", "n".repeat(256)]) {
+      expect(isPlainFileName(name)).toBe(false);
+    }
   });
 });
