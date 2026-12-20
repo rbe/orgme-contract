@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-20-tools-rule
 title: Optional tools route, rule 17
-status: open
+status: closed
 adrs: [ADR-0001]
 skills: [r-plan, r-record, r-develop, r-node, r-review]
 roadmap: []
@@ -24,4 +24,4 @@ proposals: []
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-jh2fdb` into `main` ships this slice.
