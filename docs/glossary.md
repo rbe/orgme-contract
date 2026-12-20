@@ -21,4 +21,5 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | subsystem | A program in its own repository that the owner can use without OrgMe, and that follows the contract. | `src/contract.ts` |
 | subsystem dir | The data folder of a subsystem in the pod, named by `ORGME_SUBSYSTEM_DIR`. | `src/contract.ts` |
 | token file | The file that `ORGME_TOKEN_FILE` names; it holds the bearer token of a subsystem, with mode `0600`. | `src/contract.ts` |
+| tool | One function of a subsystem that `GET /tools` lists, so that the OrgMe assistant and `/mcp` can call it (rule 17). | `src/contract.ts` |
 | UI package | The package of a subsystem that exports `navGroup` and `routes` for the OrgMe shell. | `src/ui.ts` |

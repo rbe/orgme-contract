@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 2, 3, 4, 7, 10, 13, 14, 15, and 16 of docs/adr/ADR-0001.md: the check finds
+// Proves rules 2, 3, 4, 7, 10, 13, 14, 15, 16, and 17 of docs/adr/ADR-0001.md: the check finds
 // each break of the contract and finds nothing in a file that follows it.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -317,6 +317,40 @@ describe("checkOpenApi rule 16: import", () => {
       "POST /import: has no 201 answer (ADR-0001 rule 16)",
       "PUT /import/{id}/files/{name}: is missing (ADR-0001 rule 16)",
       'POST /import/{id}/done 200: does not require "href" (ADR-0001 rule 16)',
+    ]);
+  });
+});
+
+describe("checkOpenApi rule 17: tools", () => {
+  it("finds nothing when a subsystem has no tools", () => {
+    const doc = contractCopy();
+    delete doc.paths["/tools"];
+    delete doc.components.schemas.Health.properties.tools;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with tools but no GET /tools", () => {
+    const doc = contractCopy();
+    delete doc.paths["/tools"];
+    expect(texts(doc)).toEqual([
+      'GET /tools: is missing, but GET /health has "tools" (ADR-0001 rule 17)',
+    ]);
+  });
+
+  it("finds a tool without kind and with an input that is not an object", () => {
+    const doc = contractCopy();
+    doc.components.schemas.Tool.required = [
+      "name",
+      "description",
+      "input",
+      "method",
+      "path",
+      "external",
+    ];
+    doc.components.schemas.Tool.properties.input = { type: "string" };
+    expect(texts(doc)).toEqual([
+      'GET /tools 200 tools[]: does not require "kind" (ADR-0001 rule 17)',
+      'GET /tools 200 tools[]: "input" is not of type object (ADR-0001 rule 17)',
     ]);
   });
 });

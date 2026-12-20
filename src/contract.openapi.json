@@ -217,6 +217,27 @@
         }
       }
     },
+    "/tools": {
+      "get": {
+        "operationId": "tools",
+        "summary": "Rule 17, optional: the tools that the OrgMe assistant and /mcp may call, at most 30",
+        "responses": {
+          "200": {
+            "description": "The tools of the subsystem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/import": {
       "post": {
         "operationId": "startImport",
@@ -433,6 +454,10 @@
           "import": {
             "type": "boolean",
             "description": "Rule 16: true when the subsystem takes files with POST /import."
+          },
+          "tools": {
+            "type": "boolean",
+            "description": "Rule 17: true when the subsystem answers GET /tools."
           }
         }
       },
@@ -636,6 +661,57 @@
             "type": "string",
             "minLength": 1,
             "description": "The page of the new record, relative to the mount place of the UI package."
+          }
+        }
+      },
+      "Tool": {
+        "type": "object",
+        "required": ["name", "description", "input", "method", "path", "kind", "external"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "description": "Unique in the list. OrgMe puts the subsystem name and _ in front."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What the tool does and what it answers, for a model."
+          },
+          "input": {
+            "type": "object",
+            "description": "A JSON Schema of type object for the arguments."
+          },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "POST", "PUT", "DELETE"]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/",
+            "description": "A route of the subsystem. A part {x} takes the required argument x."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["read", "write", "delete"]
+          },
+          "external": {
+            "type": "boolean",
+            "description": "True when the tool makes the subsystem connect to a host outside the machine."
+          }
+        }
+      },
+      "ToolList": {
+        "type": "object",
+        "required": ["tools"],
+        "properties": {
+          "tools": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/Tool"
+            }
           }
         }
       }
