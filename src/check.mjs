@@ -8,6 +8,7 @@ const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
 const SEARCH_HIT_FIELDS = ["title", "text", "href"];
 const TIMELINE_ITEM_FIELDS = ["date", "title", "text", "href"];
 const EXPORT_FILE_FIELDS = ["name", "href"];
+const TOOL_FIELDS = ["name", "description", "method", "path", "kind"];
 
 /**
  * @typedef {Record<string, any>} Json
@@ -17,7 +18,7 @@ const EXPORT_FILE_FIELDS = ["name", "href"];
 
 /**
  * Returns one finding for each place where an OpenAPI document breaks rules
- * 2, 3, 4, 7, 13, 14, 15, or 16 of the contract. An empty list means the document follows them.
+ * 2, 3, 4, 7, 13, 14, 15, 16, or 17 of the contract. An empty list means the document follows them.
  * @param {Json} doc
  * @returns {Finding[]}
  */
@@ -33,6 +34,7 @@ export function checkOpenApi(doc) {
     ...checkOptionalRoute(doc, TIMELINE_ROUTE),
     ...checkOptionalRoute(doc, EXPORT_ROUTE),
     ...checkImportRoutes(doc),
+    ...checkOptionalRoute(doc, TOOLS_ROUTE),
   ];
 }
 
@@ -118,7 +120,8 @@ function checkJobStateRoute(doc) {
 
 /**
  * @typedef {{ rule: number, path: string, flag: string, query: string[],
- *   badInput: string, list: string, fields: string[] }} OptionalRoute
+ *   badInput: string | null, list: string, fields: string[],
+ *   typedFields?: [string, string][] }} OptionalRoute
  */
 
 /** Rule 13: GET /search takes q and answers the hits. @type {OptionalRoute} */
@@ -152,6 +155,24 @@ const EXPORT_ROUTE = {
   badInput: "a missing path",
   list: "files",
   fields: EXPORT_FILE_FIELDS,
+};
+
+/**
+ * Rule 17: GET /tools takes no input and answers the tools; each tool also
+ * requires its input schema and its external flag. @type {OptionalRoute}
+ */
+const TOOLS_ROUTE = {
+  rule: 17,
+  path: "/tools",
+  flag: "tools",
+  query: [],
+  badInput: null,
+  list: "tools",
+  fields: TOOL_FIELDS,
+  typedFields: [
+    ["input", "object"],
+    ["external", "boolean"],
+  ],
 };
 
 /** Rule 16: the three routes of an import, each with its status and the JSON field it answers. */
@@ -201,7 +222,7 @@ function checkImportRoutes(doc) {
 }
 
 /**
- * Rules 13 and 14: a health body with the flag of an optional route needs the
+ * Rules 13, 14, 15, and 17: a health body with the flag of an optional route needs the
  * route, and the route takes its query parameters and answers its list.
  * @param {Json} doc @param {OptionalRoute} route @returns {Finding[]}
  */
@@ -224,14 +245,14 @@ function checkOptionalRoute(doc, route) {
       findings.push(finding(rule, `GET ${path}`, `has no query parameter ${name}`));
     }
   }
-  if (!operation.responses?.["400"]) {
+  if (route.badInput && !operation.responses?.["400"]) {
     findings.push(finding(rule, `GET ${path}`, `has no 400 answer for ${route.badInput}`));
   }
   return [...findings, ...checkListBody(doc, operation, route)];
 }
 
 /**
- * Rules 13 and 14: the 200 body of an optional route holds the list, and each
+ * Rules 13, 14, 15, and 17: the 200 body of an optional route holds the list, and each
  * item requires the string fields of the rule.
  * @param {Json} doc @param {Json} operation @param {OptionalRoute} route @returns {Finding[]}
  */
@@ -244,8 +265,12 @@ function checkListBody(doc, operation, route) {
   if (listFindings.length > 0) return listFindings;
   const item = resolve(doc, resolve(doc, propertiesOf(doc, schema)[list])?.items);
   if (!isObject(item)) return [finding(rule, where, `"${list}" has no item schema`)];
-  return route.fields.flatMap((field) =>
-    requireProperty(doc, item, field, "string", rule, `${where} ${list}[]`),
+  const typed = [
+    ...route.fields.map((field) => /** @type {[string, string]} */ ([field, "string"])),
+    ...(route.typedFields ?? []),
+  ];
+  return typed.flatMap(([field, type]) =>
+    requireProperty(doc, item, field, type, rule, `${where} ${list}[]`),
   );
 }
 

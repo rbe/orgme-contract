@@ -17,6 +17,8 @@ export interface Health {
   export?: boolean;
   /** Rule 16: true when the subsystem takes files with POST /import. */
   import?: boolean;
+  /** Rule 17: true when the subsystem answers GET /tools. */
+  tools?: boolean;
 }
 
 /** Rule 3: the body of every answer with a status of 400 or more. */
@@ -142,6 +144,147 @@ export function isPlainFileName(name: string): boolean {
     !name.includes("\\") &&
     !name.includes(String.fromCharCode(0))
   );
+}
+
+/** Rule 17: the route that lists the tools of a subsystem. */
+export const TOOLS_PATH = "/tools";
+
+/** Rule 17: the most tools of one subsystem. */
+export const MAX_TOOLS = 30;
+
+/** Rule 17: the most characters of the description of one tool. */
+export const MAX_TOOL_DESCRIPTION = 1000;
+
+/** Rule 17: the form of a tool name. OrgMe puts the subsystem name and _ in front. */
+export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** Rule 17: the methods of a tool route. */
+export const TOOL_METHODS = ["GET", "POST", "PUT", "DELETE"] as const;
+
+/** Rule 17: what a tool does to the data: reads, creates or changes, or removes. */
+export const TOOL_KINDS = ["read", "write", "delete"] as const;
+
+export type ToolMethod = (typeof TOOL_METHODS)[number];
+export type ToolKind = (typeof TOOL_KINDS)[number];
+
+/** Rule 17: one tool of a subsystem. */
+export interface Tool {
+  name: string;
+  /** What the tool does and what it answers, for a model. */
+  description: string;
+  /** A JSON Schema of type object for the arguments. */
+  input: Record<string, unknown>;
+  method: ToolMethod;
+  /** A route of the subsystem. A part {x} takes the required argument x. */
+  path: string;
+  kind: ToolKind;
+  /** True when the tool makes the subsystem connect to a host outside the machine. */
+  external: boolean;
+}
+
+/** Rule 17: the body of GET /tools. */
+export interface ToolList {
+  tools: Tool[];
+}
+
+/** Rule 17: one HTTP request of a tool call, relative to the base of the subsystem. */
+export interface ToolRequest {
+  method: ToolMethod;
+  /** The route with its path arguments and, for GET and DELETE, its query. */
+  path: string;
+  /** The JSON body of POST and PUT, otherwise undefined. */
+  body: Record<string, unknown> | undefined;
+}
+
+const PATH_ARGUMENT = /\{([^{}/]+)\}/g;
+
+/** Rule 17: the names of the {x} parts of a tool path, in order. */
+export function toolPathArguments(path: string): string[] {
+  return [...path.matchAll(PATH_ARGUMENT)].map((match) => match[1]);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function requiredOfInput(input: Record<string, unknown>): string[] {
+  return Array.isArray(input.required)
+    ? input.required.filter((name): name is string => typeof name === "string")
+    : [];
+}
+
+/** Rule 17: the problems of one tool, each as a short English text. */
+function toolProblems(tool: unknown, index: number): string[] {
+  const where = `tools[${index}]`;
+  if (!isRecord(tool)) return [`${where} is not an object`];
+  const problems: string[] = [];
+  if (typeof tool.name !== "string" || !TOOL_NAME_PATTERN.test(tool.name))
+    problems.push(`${where}.name does not match ${TOOL_NAME_PATTERN.source}`);
+  if (
+    typeof tool.description !== "string" ||
+    tool.description.length === 0 ||
+    tool.description.length > MAX_TOOL_DESCRIPTION
+  )
+    problems.push(`${where}.description is not a text of 1 to ${MAX_TOOL_DESCRIPTION} characters`);
+  const input = isRecord(tool.input) && tool.input.type === "object" ? tool.input : undefined;
+  if (!input) problems.push(`${where}.input is not a JSON Schema of type object`);
+  if (!TOOL_METHODS.includes(tool.method as ToolMethod))
+    problems.push(`${where}.method is not one of ${TOOL_METHODS.join(", ")}`);
+  if (typeof tool.path !== "string" || !tool.path.startsWith("/"))
+    problems.push(`${where}.path does not start with /`);
+  else if (input) {
+    const required = requiredOfInput(input);
+    for (const name of toolPathArguments(tool.path))
+      if (!required.includes(name)) problems.push(`${where}.input does not require "${name}"`);
+  }
+  if (!TOOL_KINDS.includes(tool.kind as ToolKind))
+    problems.push(`${where}.kind is not one of ${TOOL_KINDS.join(", ")}`);
+  if (typeof tool.external !== "boolean") problems.push(`${where}.external is not a boolean`);
+  return problems;
+}
+
+/**
+ * Rule 17: the problems of a body of GET /tools, each as a short English
+ * text. An empty list means that the body follows the rule.
+ */
+export function toolListProblems(body: unknown): string[] {
+  if (!isRecord(body) || !Array.isArray(body.tools)) return ["the body has no list tools"];
+  const problems: string[] = [];
+  if (body.tools.length > MAX_TOOLS) problems.push(`the list has more than ${MAX_TOOLS} tools`);
+  body.tools.forEach((tool, index) => problems.push(...toolProblems(tool, index)));
+  const names = body.tools.map((tool) => (isRecord(tool) ? tool.name : undefined));
+  const twice = names.filter((name, index) => name !== undefined && names.indexOf(name) !== index);
+  for (const name of new Set(twice))
+    problems.push(`the name "${String(name)}" is in the list twice`);
+  return problems;
+}
+
+function queryValue(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/**
+ * Rule 17: the request of one call of a tool. Each {x} of the path takes the
+ * argument x, percent-encoded. GET and DELETE send the other arguments as
+ * query parameters, POST and PUT as the JSON body. An argument that is
+ * undefined is left out. A missing path argument throws.
+ */
+export function toolRequest(tool: Tool, args: Record<string, unknown>): ToolRequest {
+  const rest: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(args)) if (value !== undefined) rest[name] = value;
+  const path = tool.path.replace(PATH_ARGUMENT, (_part, name: string) => {
+    if (rest[name] === undefined || rest[name] === null)
+      throw new Error(`The argument "${name}" of the tool ${tool.name} is missing.`);
+    const value = queryValue(rest[name]);
+    delete rest[name];
+    return encodeURIComponent(value);
+  });
+  if (tool.method === "POST" || tool.method === "PUT")
+    return { method: tool.method, path, body: rest };
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(rest)) query.append(name, queryValue(value));
+  const search = query.toString();
+  return { method: tool.method, path: search ? `${path}?${search}` : path, body: undefined };
 }
 
 /** Rule 5: the variable that names the token file. */
