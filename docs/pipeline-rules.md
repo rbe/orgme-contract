@@ -11,8 +11,8 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | Default branch | `main`                                    |
 | Toolchain      | Node 24 in Podman                         |
 
+A consumer installs the package from a Git tag ([ADR-0001](adr/ADR-0001.md) rule 11). So the workflow has no publish job, and `build` saves no artifact.
+
 ## Divergences
 
-Each entry names the shared rule, what differs, and why.
-
-- Rule: the workflow has a publish job. Here: the workflow has no publish job, and `build` saves no artifact. Why: a consumer installs the package from a Git tag ([ADR-0001](adr/ADR-0001.md) rule 11).
+None.
