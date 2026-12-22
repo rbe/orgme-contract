@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
 import {
+  MAX_TOOL_HOSTS,
   MAX_TOOLS,
+  TOOL_HOST_PATTERN,
   type Tool,
   toolListProblems,
   toolPathArguments,
@@ -67,6 +69,32 @@ describe("toolListProblems", () => {
   it("finds a path argument that the input does not require", () => {
     const tool = { ...jobState, input: { type: "object", properties: {} } };
     expect(toolListProblems({ tools: [tool] })).toEqual(['tools[0].input does not require "id"']);
+  });
+
+  it("takes the hosts of an external tool", () => {
+    const sync = { ...transcript, external: true, hosts: ["instagram.com"] };
+    expect(toolListProblems({ tools: [sync] })).toEqual([]);
+  });
+
+  it("finds hosts on a tool that is not external", () => {
+    const tool = { ...transcript, hosts: ["instagram.com"] };
+    expect(toolListProblems({ tools: [tool] })).toEqual([
+      "tools[0].hosts is only for a tool with external true",
+    ]);
+  });
+
+  it("finds hosts that are no list of 1 to 10 host names", () => {
+    const eleven = Array.from({ length: MAX_TOOL_HOSTS + 1 }, (_, i) => `h${i}.example`);
+    for (const hosts of ["instagram.com", [], [7], ["https://instagram.com"], ["a.b:443"], eleven])
+      expect(toolListProblems({ tools: [{ ...transcript, external: true, hosts }] })).toEqual([
+        "tools[0].hosts is not a list of 1 to 10 host names",
+      ]);
+  });
+
+  it("has the same host form in TypeScript and in the OpenAPI file", () => {
+    const { hosts } = contract.components.schemas.Tool.properties;
+    expect(hosts.maxItems).toBe(MAX_TOOL_HOSTS);
+    expect(hosts.items.pattern).toBe(TOOL_HOST_PATTERN.source);
   });
 
   it("finds a name twice and a list that is too long", () => {
