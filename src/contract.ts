@@ -158,6 +158,13 @@ export const MAX_TOOL_DESCRIPTION = 1000;
 /** Rule 17: the form of a tool name. OrgMe puts the subsystem name and _ in front. */
 export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 
+/** Rule 17: the most hosts that one external tool names. */
+export const MAX_TOOL_HOSTS = 10;
+
+/** Rule 17: the form of a host of a tool: lower-case names with dots, no port and no path. */
+export const TOOL_HOST_PATTERN =
+  /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
 /** Rule 17: the methods of a tool route. */
 export const TOOL_METHODS = ["GET", "POST", "PUT", "DELETE"] as const;
 
@@ -180,6 +187,8 @@ export interface Tool {
   kind: ToolKind;
   /** True when the tool makes the subsystem connect to a host outside the machine. */
   external: boolean;
+  /** The hosts outside the machine that an external tool connects to, when no argument holds their address. */
+  hosts?: string[];
 }
 
 /** Rule 17: the body of GET /tools. */
@@ -213,6 +222,25 @@ function requiredOfInput(input: Record<string, unknown>): string[] {
     : [];
 }
 
+function isToolHost(host: unknown): boolean {
+  return typeof host === "string" && host.length <= 253 && TOOL_HOST_PATTERN.test(host);
+}
+
+/** Rule 17: the problems of the optional field hosts of one tool. */
+function toolHostProblems(tool: Record<string, unknown>, where: string): string[] {
+  const { hosts } = tool;
+  if (hosts === undefined) return [];
+  if (tool.external !== true) return [`${where}.hosts is only for a tool with external true`];
+  if (
+    !Array.isArray(hosts) ||
+    hosts.length === 0 ||
+    hosts.length > MAX_TOOL_HOSTS ||
+    !hosts.every(isToolHost)
+  )
+    return [`${where}.hosts is not a list of 1 to ${MAX_TOOL_HOSTS} host names`];
+  return [];
+}
+
 /** Rule 17: the problems of one tool, each as a short English text. */
 function toolProblems(tool: unknown, index: number): string[] {
   const where = `tools[${index}]`;
@@ -240,6 +268,7 @@ function toolProblems(tool: unknown, index: number): string[] {
   if (!TOOL_KINDS.includes(tool.kind as ToolKind))
     problems.push(`${where}.kind is not one of ${TOOL_KINDS.join(", ")}`);
   if (typeof tool.external !== "boolean") problems.push(`${where}.external is not a boolean`);
+  problems.push(...toolHostProblems(tool, where));
   return problems;
 }
 
