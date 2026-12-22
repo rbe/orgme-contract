@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-22-tool-hosts
 title: A tool names its hosts, rule 17
-status: started
+status: closed
 adrs: [ADR-0001]
 skills: [r-plan, r-record, r-develop, r-node, r-review]
 roadmap: []
@@ -24,4 +24,4 @@ proposals: []
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `feature/project-thread-d73okq` into `main` ships this slice.
