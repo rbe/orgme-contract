@@ -100,12 +100,25 @@ export interface ExportFile {
   /** The API path that answers the bytes of the file, from the root of the API, starting with "/". */
   href: string;
   size: number;
+  /** The name of the video or audio file of this record that this text file is the transcript of. */
+  transcriptOf?: string;
+}
+
+/** Rules 15 and 16: where a record comes from. Each field is left out when it is not known. */
+export interface RecordOrigin {
+  /** The web address of the original, http or https. */
+  url?: string;
+  /** The name of the person or the channel that published it. */
+  author?: string;
+  /** The day (YYYY-MM-DD), or the moment in RFC 3339 with an offset, of its publication. */
+  published?: string;
 }
 
 /** Rule 15: the body of GET /export. */
 export interface ExportRecord {
   title: string;
   files: ExportFile[];
+  origin?: RecordOrigin;
 }
 
 /** Rule 16: the route that starts an import. */
@@ -116,7 +129,8 @@ export interface ImportRequest {
   /** The name of the subsystem that gives the record. */
   source: string;
   title: string;
-  files: { name: string; size: number }[];
+  files: Omit<ExportFile, "href">[];
+  origin?: RecordOrigin;
 }
 
 /** Rule 16: the body of the 201 answer of POST /import. */
