@@ -69,6 +69,33 @@ describe("contract constants", () => {
     expect(MAX_EXPORT_FILES).toBe(schemas.ImportRequest.properties.files.maxItems);
   });
 
+  it("lets a record name its origin and its transcripts, and requires neither", () => {
+    const schemas = contract.components.schemas;
+    const origin = { $ref: "#/components/schemas/RecordOrigin" };
+    const importFile = schemas.ImportRequest.properties.files.items;
+    for (const record of [schemas.ExportRecord, schemas.ImportRequest]) {
+      expect(record.properties.origin).toEqual(origin);
+      expect(record.required).not.toContain("origin");
+    }
+    for (const file of [schemas.ExportFile, importFile]) {
+      expect(file.properties.transcriptOf.type).toBe("string");
+      expect(file.required).not.toContain("transcriptOf");
+    }
+    expect(Object.keys(schemas.RecordOrigin.properties)).toEqual(["url", "author", "published"]);
+    expect(schemas.RecordOrigin).not.toHaveProperty("required");
+  });
+
+  it("takes a day or a moment with an offset as the publication of a record", () => {
+    const { published } = contract.components.schemas.RecordOrigin.properties;
+    const pattern = new RegExp(published.pattern);
+    for (const text of ["2026-03-01", "2026-03-01T08:00:00Z", "2026-03-01T08:00:00+01:00"]) {
+      expect(text).toMatch(pattern);
+    }
+    for (const text of ["20260301", "2026-03-01T08:00:00", "yesterday"]) {
+      expect(text).not.toMatch(pattern);
+    }
+  });
+
   it("accepts only a plain file name for export and import", () => {
     expect(isPlainFileName("Talk [x].mp4")).toBe(true);
     for (const name of ["", ".hidden", "a/b.mp4", "a\\b.mp4", "x\u0000y", "n".repeat(256)]) {
