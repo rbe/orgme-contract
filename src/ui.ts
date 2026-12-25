@@ -32,12 +32,19 @@ export interface SubsystemSend {
   send: (target: string, paths: string[]) => Promise<SendResult>;
 }
 
+/** Rule 9: a person that the owner keeps in the shell, as a page may offer it. */
+export interface ShellPerson {
+  name: string;
+}
+
 /** The props that the shell gives each page of a UI package. */
 export interface SubsystemPageProps {
   /** The start of the URL of the API of the subsystem, without a slash at the end. */
   apiBase: string;
   /** Set by a shell when the subsystem exports (rule 15) and another subsystem imports (rule 16). */
   sendTo?: SubsystemSend;
+  /** Set by a shell that keeps persons. A page stores a name only after the owner picks it. */
+  persons?: () => Promise<ShellPerson[]>;
 }
 
 /** One page of a UI package. path is relative to where the shell mounts the package. */

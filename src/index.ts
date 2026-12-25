@@ -4,6 +4,7 @@ export type {
   SendTarget,
   SubsystemSend,
   SubsystemNavGroup,
+  ShellPerson,
   SubsystemPageProps,
   SubsystemRoute,
   SubsystemUiPackage,
