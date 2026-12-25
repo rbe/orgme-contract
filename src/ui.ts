@@ -37,6 +37,13 @@ export interface ShellPerson {
   name: string;
 }
 
+/** Rule 9: one question to the AI that the owner chose in the shell. */
+export interface AiQuestion {
+  prompt: string;
+  /** Stops the question. The promise then rejects. */
+  signal?: AbortSignal;
+}
+
 /** The props that the shell gives each page of a UI package. */
 export interface SubsystemPageProps {
   /** The start of the URL of the API of the subsystem, without a slash at the end. */
@@ -45,6 +52,11 @@ export interface SubsystemPageProps {
   sendTo?: SubsystemSend;
   /** Set by a shell that keeps persons. A page stores a name only after the owner picks it. */
   persons?: () => Promise<ShellPerson[]>;
+  /**
+   * Set by a shell that has an AI. Answers the text of the model. A page calls it only when the owner
+   * presses a control. It rejects with an Error whose message the page can show.
+   */
+  askAi?: (question: AiQuestion) => Promise<string>;
 }
 
 /** One page of a UI package. path is relative to where the shell mounts the package. */
