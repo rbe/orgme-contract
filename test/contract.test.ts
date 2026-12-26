@@ -1,9 +1,12 @@
 // id: ADR-0001
-// Proves rules 1, 4, 5, 6, 8, 12, 13, 14, 15, and 16 of docs/adr/ADR-0001.md: the TypeScript
+// Proves rules 1, 4, 5, 6, 8, 12, 13, 14, 15, 16, and 18 of docs/adr/ADR-0001.md: the TypeScript
 // constants match the ADR and the OpenAPI file.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
 import {
+  AI_APPS,
+  AI_ERROR_STATUS,
+  AI_SERVICE,
   CONTRACT_VERSION,
   JOB_STATES,
   MAX_EXPORT_FILES,
@@ -55,6 +58,17 @@ describe("contract constants", () => {
       ernaehrung: 4174,
       emailtodisk: 8447,
     });
+  });
+
+  it("gives the AI service a port of its own and lets OrgMe and each subsystem ask it", () => {
+    const ports: number[] = [...Object.values(SUBSYSTEM_PORTS), ...Object.values(ORGME_PORTS)];
+    expect(ports).not.toContain(AI_SERVICE.port);
+    expect(Object.keys(SUBSYSTEM_PORTS)).not.toContain(AI_SERVICE.name);
+    expect(AI_APPS).toEqual(["orgme", ...Object.keys(SUBSYSTEM_PORTS)]);
+  });
+
+  it("answers every error code of the AI service with a status of 400 or more", () => {
+    for (const status of Object.values(AI_ERROR_STATUS)) expect(status).toBeGreaterThanOrEqual(400);
   });
 
   it("has the same most hits and items in TypeScript and in the OpenAPI file", () => {
