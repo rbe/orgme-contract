@@ -364,6 +364,9 @@ export const ORGME_PORTS = { devApi: 8765, image: 8443 } as const;
 /** Rule 18: the AI service. It is not a subsystem, so it is not in SUBSYSTEM_PORTS. */
 export const AI_SERVICE = { name: "ai", port: 4175 } as const;
 
+/** Rule 18: the variable that names the folder of the AI settings, for the AI service only. */
+export const AI_SETTINGS_DIR_VARIABLE = "ORGME_AI_DIR";
+
 /** Rule 18: the variable that gives an app its client folder of the AI service. */
 export const AI_CLIENT_DIR_VARIABLE = "ORGME_AI_CLIENT_DIR";
 
