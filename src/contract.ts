@@ -310,7 +310,8 @@ function queryValue(value: unknown): string {
  * Rule 17: the request of one call of a tool. Each {x} of the path takes the
  * argument x, percent-encoded. GET and DELETE send the other arguments as
  * query parameters, POST and PUT as the JSON body. An argument that is
- * undefined is left out. A missing path argument throws.
+ * undefined is left out. A missing path argument throws, and so does one
+ * that is empty, "." or "..", because the path would name another route.
  */
 export function toolRequest(tool: Tool, args: Record<string, unknown>): ToolRequest {
   const rest: Record<string, unknown> = {};
@@ -319,6 +320,8 @@ export function toolRequest(tool: Tool, args: Record<string, unknown>): ToolRequ
     if (rest[name] === undefined || rest[name] === null)
       throw new Error(`The argument "${name}" of the tool ${tool.name} is missing.`);
     const value = queryValue(rest[name]);
+    if (value === "" || value === "." || value === "..")
+      throw new Error(`The argument "${name}" of the tool ${tool.name} is not a path part.`);
     delete rest[name];
     return encodeURIComponent(value);
   });

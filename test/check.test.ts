@@ -354,3 +354,76 @@ describe("checkOpenApi rule 17: tools", () => {
     ]);
   });
 });
+
+// id: ADR-0001
+describe("checkOpenApi rule 15: the whole export answer", () => {
+  it("finds a file without size, a body without title, and a missing 404", () => {
+    const doc = contractCopy();
+    doc.components.schemas.ExportFile.required = ["name", "href"];
+    doc.components.schemas.ExportRecord.required = ["files"];
+    delete doc.paths["/export"].get.responses["404"];
+    expect(texts(doc)).toEqual([
+      "GET /export: has no 404 answer for an unknown record (ADR-0001 rule 15)",
+      'GET /export 200: does not require "title" (ADR-0001 rule 15)',
+      'GET /export 200 files[]: does not require "size" (ADR-0001 rule 15)',
+    ]);
+  });
+});
+
+// id: ADR-0001
+describe("checkOpenApi rule 16: the body of done", () => {
+  it("finds a done body without title", () => {
+    const doc = contractCopy();
+    doc.components.schemas.ImportDone.required = ["href"];
+    expect(texts(doc)).toEqual([
+      'POST /import/{id}/done 200: does not require "title" (ADR-0001 rule 16)',
+    ]);
+  });
+});
+
+// id: ADR-0001
+describe("checkOpenApi rule 4: the types of progress and error", () => {
+  const jobFields = (progress: Doc, error: Doc) => {
+    const doc = contractCopy();
+    // The check reads the job route only when a route starts a job.
+    const id = { "application/json": { schema: { $ref: "#/components/schemas/JobStarted" } } };
+    doc.paths["/download"] = {
+      post: { responses: { "202": { description: "Started", content: id } } },
+    };
+    Object.assign(doc.components.schemas.JobState.properties, { progress, error });
+    return texts(doc);
+  };
+  const where = "GET /jobs/{id} 200:";
+
+  it("finds wrong types", () => {
+    expect(jobFields({ type: "string" }, { type: "object" })).toEqual([
+      `${where} "progress" is not of type number or null (ADR-0001 rule 4)`,
+      `${where} "error" is not of type string or null (ADR-0001 rule 4)`,
+    ]);
+    expect(jobFields({ type: ["number", "string"] }, {})).toEqual([
+      `${where} "progress" is not of type number or null (ADR-0001 rule 4)`,
+      `${where} "error" is not of type string or null (ADR-0001 rule 4)`,
+    ]);
+  });
+
+  it("takes nullable and anyOf as a form of null", () => {
+    expect(
+      jobFields(
+        { type: "number", nullable: true },
+        { anyOf: [{ type: "string" }, { type: "null" }] },
+      ),
+    ).toEqual([]);
+  });
+});
+
+// id: ADR-0001
+describe("checkOpenApi: query parameters of the path item", () => {
+  it("counts them for the operation", () => {
+    const doc = contractCopy();
+    for (const path of ["/search", "/timeline", "/export"]) {
+      doc.paths[path].parameters = doc.paths[path].get.parameters;
+      delete doc.paths[path].get.parameters;
+    }
+    expect(texts(doc)).toEqual([]);
+  });
+});

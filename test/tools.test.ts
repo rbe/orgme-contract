@@ -147,3 +147,16 @@ describe("toolRequest", () => {
     );
   });
 });
+
+// id: ADR-0001
+describe("toolRequest with a path argument that names another route", () => {
+  it.each(["", ".", ".."])("refuses %j", (id) => {
+    expect(() => toolRequest(jobState, { id })).toThrow(
+      `The argument "id" of the tool ${jobState.name} is not a path part.`,
+    );
+  });
+
+  it("keeps a name that only contains dots", () => {
+    expect(toolRequest(jobState, { id: "..." }).path).toBe("/jobs/...");
+  });
+});

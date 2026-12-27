@@ -8,6 +8,11 @@ const JOB_STATE_FIELDS = ["id", "state", "progress", "result", "error"];
 const SEARCH_HIT_FIELDS = ["title", "text", "href"];
 const TIMELINE_ITEM_FIELDS = ["date", "title", "text", "href"];
 const EXPORT_FILE_FIELDS = ["name", "href"];
+/** Rule 4: the job fields that are one type or null. */
+const NULLABLE_JOB_FIELDS = [
+  { field: "progress", type: "number" },
+  { field: "error", type: "string" },
+];
 const TOOL_FIELDS = ["name", "description", "method", "path", "kind"];
 
 /**
@@ -115,13 +120,45 @@ function checkJobStateRoute(doc) {
   if (!sameSet(states, JOB_STATES)) {
     findings.push(finding(4, where, `"state" is not one of ${JOB_STATES.join(", ")}`));
   }
-  return findings;
+  return [...findings, ...checkNullableJobFields(doc, schema, where)];
+}
+
+/**
+ * Rule 4: progress is a number or null, and error is a text or null. A missing
+ * property is a finding of the required list.
+ * @param {Json} doc @param {Json} schema @param {string} where @returns {Finding[]}
+ */
+function checkNullableJobFields(doc, schema, where) {
+  const properties = propertiesOf(doc, schema);
+  return NULLABLE_JOB_FIELDS.filter(({ field }) => field in properties).flatMap(
+    ({ field, type }) => {
+      const types = typesOf(doc, properties[field]);
+      return types.includes(type) && types.every((t) => t === type || t === "null")
+        ? []
+        : [finding(4, where, `"${field}" is not of type ${type} or null`)];
+    },
+  );
+}
+
+/**
+ * The types that a schema allows, also as nullable of OpenAPI 3.0 and as
+ * anyOf or oneOf. An alternative without a type gives "any".
+ * @param {Json} doc @param {Json | undefined} node @returns {string[]}
+ */
+function typesOf(doc, node) {
+  const schema = resolve(doc, node);
+  if (!isObject(schema)) return ["any"];
+  const alternatives = schema.anyOf ?? schema.oneOf;
+  if (Array.isArray(alternatives))
+    return alternatives.flatMap((/** @type {Json} */ s) => typesOf(doc, s));
+  const types = [schema.type ?? "any"].flat();
+  return schema.nullable === true ? [...types, "null"] : types;
 }
 
 /**
  * @typedef {{ rule: number, path: string, flag: string, query: string[],
- *   badInput: string | null, list: string, fields: string[],
- *   typedFields?: [string, string][] }} OptionalRoute
+ *   badInput: string | null, unknown?: string, list: string, fields: string[],
+ *   typedFields?: [string, string][], bodyFields?: [string, string][] }} OptionalRoute
  */
 
 /** Rule 13: GET /search takes q and answers the hits. @type {OptionalRoute} */
@@ -153,8 +190,11 @@ const EXPORT_ROUTE = {
   flag: "export",
   query: ["path"],
   badInput: "a missing path",
+  unknown: "an unknown record",
   list: "files",
   fields: EXPORT_FILE_FIELDS,
+  typedFields: [["size", "integer"]],
+  bodyFields: [["title", "string"]],
 };
 
 /**
@@ -175,11 +215,11 @@ const TOOLS_ROUTE = {
   ],
 };
 
-/** Rule 16: the three routes of an import, each with its status and the JSON field it answers. */
+/** Rule 16: the three routes of an import, each with its status and the JSON fields it answers. */
 const IMPORT_STEPS = [
-  { method: "post", path: "/import", status: "201", field: "id" },
-  { method: "put", path: "/import/{id}/files/{name}", status: "204", field: "" },
-  { method: "post", path: "/import/{id}/done", status: "200", field: "href" },
+  { method: "post", path: "/import", status: "201", fields: ["id"] },
+  { method: "put", path: "/import/{id}/files/{name}", status: "204", fields: [] },
+  { method: "post", path: "/import/{id}/done", status: "200", fields: ["title", "href"] },
 ];
 
 /**
@@ -210,12 +250,14 @@ function checkImportRoutes(doc) {
       findings.push(finding(16, where, `has no ${step.status} answer`));
       continue;
     }
-    if (!step.field) continue;
+    if (step.fields.length === 0) continue;
     const schema = jsonSchema(doc, operation.responses[step.status]);
     if (!schema) findings.push(finding(16, `${where} ${step.status}`, "has no JSON body"));
     else
       findings.push(
-        ...requireProperty(doc, schema, step.field, "string", 16, `${where} ${step.status}`),
+        ...step.fields.flatMap((field) =>
+          requireProperty(doc, schema, field, "string", 16, `${where} ${step.status}`),
+        ),
       );
   }
   return findings;
@@ -239,7 +281,10 @@ function checkOptionalRoute(doc, route) {
   const findings = [];
   if (health && !announced)
     findings.push(finding(rule, "GET /health 200", `has no property "${flag}"`));
-  const parameters = (operation.parameters ?? []).map((/** @type {Json} */ p) => resolve(doc, p));
+  // A parameter of the path item holds for each of its operations.
+  const parameters = [doc.paths[path].parameters ?? [], operation.parameters ?? []]
+    .flat()
+    .map((/** @type {Json} */ p) => resolve(doc, p));
   for (const name of route.query) {
     if (!parameters.some((/** @type {Json} */ p) => p?.name === name && p?.in === "query")) {
       findings.push(finding(rule, `GET ${path}`, `has no query parameter ${name}`));
@@ -247,6 +292,9 @@ function checkOptionalRoute(doc, route) {
   }
   if (route.badInput && !operation.responses?.["400"]) {
     findings.push(finding(rule, `GET ${path}`, `has no 400 answer for ${route.badInput}`));
+  }
+  if (route.unknown && !operation.responses?.["404"]) {
+    findings.push(finding(rule, `GET ${path}`, `has no 404 answer for ${route.unknown}`));
   }
   return [...findings, ...checkListBody(doc, operation, route)];
 }
@@ -261,17 +309,24 @@ function checkListBody(doc, operation, route) {
   const where = `GET ${route.path} 200`;
   const schema = jsonSchema(doc, operation.responses?.["200"]);
   if (!schema) return [finding(rule, where, "has no JSON body")];
+  const bodyFindings = (route.bodyFields ?? []).flatMap(([field, type]) =>
+    requireProperty(doc, schema, field, type, rule, where),
+  );
   const listFindings = requireProperty(doc, schema, list, "array", rule, where);
-  if (listFindings.length > 0) return listFindings;
+  if (listFindings.length > 0) return [...bodyFindings, ...listFindings];
   const item = resolve(doc, resolve(doc, propertiesOf(doc, schema)[list])?.items);
-  if (!isObject(item)) return [finding(rule, where, `"${list}" has no item schema`)];
+  if (!isObject(item))
+    return [...bodyFindings, finding(rule, where, `"${list}" has no item schema`)];
   const typed = [
     ...route.fields.map((field) => /** @type {[string, string]} */ ([field, "string"])),
     ...(route.typedFields ?? []),
   ];
-  return typed.flatMap(([field, type]) =>
-    requireProperty(doc, item, field, type, rule, `${where} ${list}[]`),
-  );
+  return [
+    ...bodyFindings,
+    ...typed.flatMap(([field, type]) =>
+      requireProperty(doc, item, field, type, rule, `${where} ${list}[]`),
+    ),
+  ];
 }
 
 /** @param {Json} doc @returns {Finding[]} */
