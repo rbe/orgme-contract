@@ -360,3 +360,60 @@ export type SubsystemName = keyof typeof SUBSYSTEM_PORTS;
 
 /** Rule 8: the ports that OrgMe keeps for itself. */
 export const ORGME_PORTS = { devApi: 8765, image: 8443 } as const;
+
+/** Rule 18: the AI service. It is not a subsystem, so it is not in SUBSYSTEM_PORTS. */
+export const AI_SERVICE = { name: "ai", port: 4175 } as const;
+
+/** Rule 18: the variable that names the folder of the AI settings, for the AI service only. */
+export const AI_SETTINGS_DIR_VARIABLE = "ORGME_AI_DIR";
+
+/** Rule 18: the variable that gives an app its client folder of the AI service. */
+export const AI_CLIENT_DIR_VARIABLE = "ORGME_AI_CLIENT_DIR";
+
+/** Rule 18: the variable that names another address of the AI service. */
+export const AI_URL_VARIABLE = "ORGME_AI_URL";
+
+/** Rule 18: the folder of the client folders, in the data folder of the AI service. */
+export const AI_CLIENTS_FOLDER = "clients";
+
+/** Rule 18: the copy of the certificate in a client folder. The token file is TOKEN_FILE_NAME. */
+export const AI_CLIENT_CERT_FILE = "cert.pem";
+
+/** Rule 18: the header that says that the owner started a request, with the value "true". */
+export const OWNER_ACTION_HEADER = "x-orgme-owner-action";
+
+/** Rule 18: the route that tells an app which AI it has. */
+export const AI_STATUS_PATH = "/status";
+
+/** Rule 18: the route that asks the model. */
+export const AI_CHAT_PATH = "/v1/chat/completions";
+
+/** Rule 18: the apps that may ask the AI service. */
+export type AiApp = "orgme" | SubsystemName;
+export const AI_APPS: readonly AiApp[] = [
+  "orgme",
+  ...(Object.keys(SUBSYSTEM_PORTS) as SubsystemName[]),
+];
+
+/** Rule 18: the body of GET /status. */
+export interface AiStatus {
+  /** True when an AI is set for the app that asks. */
+  ready: boolean;
+  provider: string | null;
+  model: string | null;
+  host: string | null;
+  /** True when the provider is outside the machine of the owner. */
+  external: boolean;
+}
+
+/** Rule 18: the status of each error code of the AI service. */
+export const AI_ERROR_STATUS = {
+  "not-set-up": 422,
+  "owner-action-missing": 403,
+  unreachable: 502,
+  "rejected-key": 502,
+  "not-found": 502,
+  "rate-limited": 502,
+  "provider-error": 502,
+} as const;
+export type AiErrorCode = keyof typeof AI_ERROR_STATUS;
