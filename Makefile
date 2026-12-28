@@ -39,6 +39,10 @@ COVERAGE_CMD = $(VITEST_COVERAGE)
 RENDER_DOCS = 1
 
 include .claude/skills/r-github-pipeline/sdlc.mk
+# The TypeScript types are a part of the contract, as the OpenAPI file is. A
+# change of them waits for the owner. The line stands after the include, so
+# it adds to the default list of gh.mk.
+MERGE_HOLD_FILES += src/contract.ts
 include .claude/skills/r-node/node.mk
 
 # Project targets.
