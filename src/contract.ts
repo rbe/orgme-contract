@@ -223,7 +223,7 @@ const PATH_ARGUMENT = /\{([^{}/]+)\}/g;
 
 /** Rule 17: the names of the {x} parts of a tool path, in order. */
 export function toolPathArguments(path: string): string[] {
-  return [...path.matchAll(PATH_ARGUMENT)].map((match) => match[1]);
+  return [...path.matchAll(PATH_ARGUMENT)].map((match) => match[1] ?? "");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
