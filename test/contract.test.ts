@@ -57,6 +57,7 @@ describe("contract constants", () => {
       dashboard: 4173,
       ernaehrung: 4174,
       emailtodisk: 8447,
+      finance: 4176,
     });
   });
 
