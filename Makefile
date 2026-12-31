@@ -38,6 +38,10 @@ COVERAGE_CMD = $(VITEST_COVERAGE)
 
 RENDER_DOCS = 1
 
+# After a push to the default branch passed, the CI job release-tag tags the
+# version of this file, if it is higher than the newest v* tag.
+TAG_VERSION_FILE = package.json
+
 include .claude/skills/r-github-pipeline/sdlc.mk
 # The TypeScript types are a part of the contract, as the OpenAPI file is. A
 # change of them waits for the owner. The line stands after the include, so

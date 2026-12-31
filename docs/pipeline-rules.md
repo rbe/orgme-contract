@@ -13,6 +13,8 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 
 A consumer installs the package from a Git tag ([ADR-0001](adr/ADR-0001.md) rule 11). So the workflow has no publish job, and `build` saves no artifact.
 
+`TAG_VERSION_FILE` names `package.json`. After a merge to the default branch that raises the version there, the CI job `release-tag` creates the tag `vX.Y.Z`. The tag starts no workflow.
+
 ## Divergences
 
 None.
