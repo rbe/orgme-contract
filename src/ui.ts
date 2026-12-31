@@ -13,6 +13,9 @@ export interface SubsystemNavGroup {
   items: { id: string; label: string; href: string; disabled?: boolean }[];
 }
 
+/** Rule 9: the languages of a shell and of a page. */
+export type SubsystemLanguage = "de" | "en";
+
 /** A subsystem that takes records (rule 16), as the shell offers it to a page. */
 export interface SendTarget {
   name: string;
@@ -41,13 +44,18 @@ export interface ShellPerson {
 export interface SubsystemPageProps {
   /** The start of the URL of the API of the subsystem, without a slash at the end. */
   apiBase: string;
+  /**
+   * The language that the owner chose in the shell. A page that gets it shows its
+   * texts in this language, shows no language switch, and does not store it.
+   */
+  language?: SubsystemLanguage;
   /** Set by a shell when the subsystem exports (rule 15) and another subsystem imports (rule 16). */
   sendTo?: SubsystemSend;
   /** Set by a shell that keeps persons. A page stores a name only after the owner picks it. */
   persons?: () => Promise<ShellPerson[]>;
 }
 
-/** One page of a UI package. path is relative to where the shell mounts the package. */
+/** One page of a UI package. The shell gives it the margins and the styles of plain elements. path is relative to where the shell mounts the package. */
 export interface SubsystemRoute {
   path: string;
   Page: ComponentType<SubsystemPageProps>;
@@ -55,6 +63,9 @@ export interface SubsystemRoute {
 
 /** The exports of a UI package. */
 export interface SubsystemUiPackage {
+  /** The group for a shell without languages. */
   navGroup: SubsystemNavGroup;
+  /** The group in each language, with the same ids and hrefs as navGroup. */
+  navGroups?: Record<SubsystemLanguage, SubsystemNavGroup>;
   routes: SubsystemRoute[];
 }

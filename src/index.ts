@@ -2,6 +2,7 @@ export * from "./contract.ts";
 export type {
   SendResult,
   SendTarget,
+  SubsystemLanguage,
   SubsystemSend,
   SubsystemNavGroup,
   ShellPerson,
