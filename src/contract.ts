@@ -356,6 +356,7 @@ export const SUBSYSTEM_PORTS = {
   dashboard: 4173,
   ernaehrung: 4174,
   emailtodisk: 8447,
+  finance: 4176,
 } as const;
 
 /** Rule 8: the names of the subsystems. */
