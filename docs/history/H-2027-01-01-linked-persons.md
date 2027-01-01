@@ -29,7 +29,7 @@ The contract says how a subsystem stores the id of a person of OrgMe beside its 
 
 ## Develop
 
-Rule 19 and the new fields of rule 9 are in ADR-0001, in `src/contract.ts`, `src/ui.ts`, and `src/contract.openapi.json`. The check finds a break of rule 19. The version is 0.18.0. node: the language skill for the TypeScript and JavaScript files. `make coverage` and `make test-changed` passed, and the changed lines have 100 percent coverage. `r-review` runs the gates.
+Rule 19 and the new fields of rule 9 are in [ADR-0001](../adr/ADR-0001.md), in `src/contract.ts`, `src/ui.ts`, and `src/contract.openapi.json`. The check finds a break of rule 19. The version is 0.18.0. node: the language skill for the TypeScript and JavaScript files. `make coverage` and `make test-changed` passed, and the changed lines have 100 percent coverage. `r-review` runs the gates.
 
 - Decided: a merge of two persons with two different links is refused until one link is removed, because the owner makes each link. If wrong: one more click for the owner.
 - Decided: a deleted person of the shell keeps its link in the subsystem until the owner removes it, because a restored person has the same id. If wrong: a link shows a deleted person.
@@ -37,4 +37,22 @@ Rule 19 and the new fields of rule 9 are in ADR-0001, in `src/contract.ts`, `src
 
 ## Review
 
-Not invoked yet.
+security: the id has 1 to 200 characters in each route, and the route needs the token. No secret in the diff.
+privacy: no log and no real data. A page gets the id, the name, and the page path of a person, and nothing else.
+ux-ui-design: the package has no screen. Rule 19 says what a page shows for a deleted person.
+api-design: the ADR, the OpenAPI file, the types, and the check agree on `GET /persons`.
+observability: does not apply, the package has no running program.
+performance: does not apply, the package reads no data at run time.
+Method rule, name rule, and pattern: the new route uses the existing check of an optional route.
+
+The agents found four faults, and each is corrected: the id had no limit in a route that stores a link, the route for a page of the shell did not say who defines it, a comment in `src/ui.ts` had the old rule, and the last changes were not committed.
+
+Gates with `TOOLS=host`: editorconfig, format, lint, test, integration, and coverage passed. No test is skipped. Left alone: the code of the subsystems and of OrgMe, which follows in their repositories.
+
+- plan: proven: a subsystem stores the id beside its own person, docs/adr/ADR-0001.md rule 19.
+- plan: proven: OrgMe asks with `GET /persons?id=`, and the check finds a break, test/check.test.ts.
+- plan: proven: the limits of the list and of the id are equal in TypeScript and in the OpenAPI file, test/contract.test.ts.
+- plan: proven: the app suggests and the owner confirms, docs/adr/ADR-0001.md rule 19.
+- plan: proven: a page gets the id, the name, and the page path, src/ui.ts and `make build`.
+
+regression: none, this change fixes no fault.
