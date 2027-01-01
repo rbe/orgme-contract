@@ -5,7 +5,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | Term | Meaning | Path |
 | --- | --- | --- |
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
-| APM | The package tool that installs the skills from `rbe/ralfskills` into `.claude/skills/`, as `apm.yml` lists. | `apm.yml` |
+| APM | The package tool that installs the skills from `rbe/Regelwerk` into `.claude/skills/`, as `apm.yml` lists. | `apm.yml` |
 | AI service | The program of `rbe/orgme-ai` that holds the AI settings and the tools of the owner; each app may ask it, and only it calls a provider (rule 18). | `src/contract.ts` |
 | apiBase | The prop of each page of a UI package: the start of the URL of the API of that subsystem, without a slash at the end. | `src/ui.ts` |
 | board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
