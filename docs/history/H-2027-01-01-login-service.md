@@ -36,4 +36,19 @@ Rule 20 of [ADR-0001](../adr/ADR-0001.md) and its reasons are new, and so are th
 
 ## Review
 
-Not invoked yet.
+- security: one new trust, the certificate of the client folder. No secret in the diff.
+- privacy: no personal data.
+- ux-ui-design: no screen in this package.
+- api-design: new exports only. No shape and no route changed.
+- observability: no program changed.
+- performance: no claim.
+
+A first implementation in `rbe/orgme` proved the rule in a real browser with the image of `rbe/orgme-login`. It found one missing sentence: two tabs that sign in at the same time need a cookie each. The rule has it now.
+
+`r-reviewer` did not read this branch. It read the rule of the login service and its fixes on the same day, and this rule repeats them for the app.
+
+Gates: `make gates` passed after the last edit.
+
+- plan: proven: the package names the addresses, the variables, and the files, `test/contract.test.ts`.
+- plan: proven: the rule works for an app, `server/src/access/login.test.ts` of `rbe/orgme`, and a real browser.
+- regression: none, this change fixes no fault.
