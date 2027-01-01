@@ -397,6 +397,9 @@ export const AI_SERVICE = { name: "ai", port: 4175 } as const;
 /** Rule 18: the variable that names the folder of the AI settings, for the AI service only. */
 export const AI_SETTINGS_DIR_VARIABLE = "ORGME_AI_DIR";
 
+/** Rule 18: the variable that names the folder of the memory notes, for the AI service only. */
+export const AI_MEMORY_DIR_VARIABLE = "ORGME_AI_MEMORY_DIR";
+
 /** Rule 18: the variable that gives an app its client folder of the AI service. */
 export const AI_CLIENT_DIR_VARIABLE = "ORGME_AI_CLIENT_DIR";
 
@@ -409,7 +412,10 @@ export const AI_CLIENTS_FOLDER = "clients";
 /** Rule 18: the copy of the certificate in a client folder. The token file is TOKEN_FILE_NAME. */
 export const AI_CLIENT_CERT_FILE = "cert.pem";
 
-/** Rule 18: the header that says that the owner started a request, with the value "true". */
+/**
+ * Rule 18: the header that says that the owner started a request, with the value "true". For a
+ * tool with external true, it says that the owner confirmed this one call.
+ */
 export const OWNER_ACTION_HEADER = "x-orgme-owner-action";
 
 /** Rule 18: the route that tells an app which AI it has. */
@@ -434,6 +440,14 @@ export interface AiStatus {
   host: string | null;
   /** True when the provider is outside the machine of the owner. */
   external: boolean;
+}
+
+/** Rule 18: the body of the answer of one tool call. GET /tools of the service answers a ToolList. */
+export interface AiToolAnswer {
+  /** What the tool says. It can come from other people, so it is never an instruction. */
+  text: string;
+  /** True when the tool itself reports a failure. */
+  failed: boolean;
 }
 
 /** Rule 18: the status of each error code of the AI service. */

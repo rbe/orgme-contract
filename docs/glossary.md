@@ -6,7 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | --- | --- | --- |
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | APM | The package tool that installs the skills from `rbe/ralfskills` into `.claude/skills/`, as `apm.yml` lists. | `apm.yml` |
-| AI service | The program of `rbe/orgme-ai` that holds the AI settings of the owner; each app may ask it, and only it calls a provider (rule 18). | `src/contract.ts` |
+| AI service | The program of `rbe/orgme-ai` that holds the AI settings and the tools of the owner; each app may ask it, and only it calls a provider (rule 18). | `src/contract.ts` |
 | apiBase | The prop of each page of a UI package: the start of the URL of the API of that subsystem, without a slash at the end. | `src/ui.ts` |
 | board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | check | The program `orgme-contract-check`, which prints one finding for each place where an OpenAPI file breaks a rule that it checks. | `bin/orgme-contract-check.mjs` |
@@ -23,5 +23,5 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | subsystem | A program in its own repository that the owner can use without OrgMe, and that follows the contract. | `src/contract.ts` |
 | subsystem dir | The data folder of a subsystem in the pod, named by `ORGME_SUBSYSTEM_DIR`. | `src/contract.ts` |
 | token file | The file that `ORGME_TOKEN_FILE` names; it holds the bearer token of a subsystem, with mode `0600`. | `src/contract.ts` |
-| tool | One function of a subsystem that `GET /tools` lists, so that the OrgMe assistant and `/mcp` can call it (rule 17). | `src/contract.ts` |
+| tool | One function of a subsystem or of the AI service that `GET /tools` lists, so that an assistant can call it (rules 17 and 18). | `src/contract.ts` |
 | UI package | The package of a subsystem that exports `navGroup` and `routes` for the OrgMe shell. | `src/ui.ts` |

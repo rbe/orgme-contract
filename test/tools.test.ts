@@ -40,6 +40,25 @@ describe("toolListProblems", () => {
     expect(toolListProblems({ tools: [] })).toEqual([]);
   });
 
+  it("takes a tool of the AI service, which rule 18 puts below /tools", () => {
+    const search: Tool = {
+      name: "brave_search",
+      description: "Searches the web.",
+      input: { type: "object", required: ["query"], properties: { query: { type: "string" } } },
+      method: "POST",
+      path: "/tools/brave_search",
+      kind: "read",
+      external: true,
+      hosts: ["api.search.brave.com"],
+    };
+    expect(toolListProblems({ tools: [search] })).toEqual([]);
+    expect(toolRequest(search, { query: "a word" })).toEqual({
+      method: "POST",
+      path: "/tools/brave_search",
+      body: { query: "a word" },
+    });
+  });
+
   it("finds a body without a list", () => {
     expect(toolListProblems({})).toEqual(["the body has no list tools"]);
     expect(toolListProblems(null)).toEqual(["the body has no list tools"]);
