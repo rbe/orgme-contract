@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 1, 4, 5, 6, 8, 12, 13, 14, 15, 16, and 18 of docs/adr/ADR-0001.md: the TypeScript
+// Proves rules 1, 4, 5, 6, 8, 12, 13, 14, 15, 16, 18, and 19 of docs/adr/ADR-0001.md: the TypeScript
 // constants match the ADR and the OpenAPI file.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -10,6 +10,8 @@ import {
   CONTRACT_VERSION,
   JOB_STATES,
   MAX_EXPORT_FILES,
+  MAX_LINKED_PERSONS,
+  MAX_PERSON_ID,
   MAX_SEARCH_HITS,
   MAX_TIMELINE_ITEMS,
   ORGME_PORTS,
@@ -76,6 +78,14 @@ describe("contract constants", () => {
     const schemas = contract.components.schemas;
     expect(MAX_SEARCH_HITS).toBe(schemas.SearchHits.properties.hits.maxItems);
     expect(MAX_TIMELINE_ITEMS).toBe(schemas.TimelineItems.properties.items.maxItems);
+  });
+
+  it("has the same limits of the linked persons in TypeScript and in the OpenAPI file", () => {
+    const [id] = contract.paths["/persons"].get.parameters;
+    expect(MAX_LINKED_PERSONS).toBe(
+      contract.components.schemas.LinkedPersons.properties.persons.maxItems,
+    );
+    expect(MAX_PERSON_ID).toBe(id?.schema.maxLength);
   });
 
   it("has the most files of an export in TypeScript and in the OpenAPI file", () => {

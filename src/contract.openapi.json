@@ -392,6 +392,49 @@
           }
         }
       }
+    },
+    "/persons": {
+      "get": {
+        "operationId": "linkedPersons",
+        "summary": "Rule 19, optional: the persons of the subsystem that the owner linked to one person of the shell, ordered by title, at most 200",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The linked persons. Empty when no person is linked to this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedPersons"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is missing, empty, or too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -458,6 +501,10 @@
           "tools": {
             "type": "boolean",
             "description": "Rule 17: true when the subsystem answers GET /tools."
+          },
+          "persons": {
+            "type": "boolean",
+            "description": "Rule 19: true when the subsystem answers GET /persons."
           }
         }
       },
@@ -763,6 +810,38 @@
             "maxItems": 30,
             "items": {
               "$ref": "#/components/schemas/Tool"
+            }
+          }
+        }
+      },
+      "LinkedPerson": {
+        "type": "object",
+        "required": ["title", "text", "href"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The name of the person in the subsystem."
+          },
+          "text": {
+            "type": "string",
+            "description": "What the subsystem holds about the person, in a few words."
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The page of the person, or else the page that lists the persons or their records, relative to the mount place of the UI package."
+          }
+        }
+      },
+      "LinkedPersons": {
+        "type": "object",
+        "required": ["persons"],
+        "properties": {
+          "persons": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/LinkedPerson"
             }
           }
         }
