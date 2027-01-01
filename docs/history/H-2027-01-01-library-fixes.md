@@ -31,4 +31,12 @@ The version of the project stays, because nothing that it ships changes.
 
 ## Review
 
-Not invoked yet.
+Gates: `make gates` passed in host mode.
+
+An independent review compared each changed entry with the npm registry (version, address, checksum) and each dependent range. It found no fault in the lock files. It found inexact sentences in this text in some repositories of the task, and they are corrected.
+
+security: the change removes known faults and adds no package, no listener, and no secret.
+No other check applies, because no screen, no data, no route, and no message changes.
+
+- plan: proven: js-yaml 4.3.3 in package-lock.json, `make lint` and `make test` passed after `npm ci`.
+- regression: none, this change fixes no fault of the project.
