@@ -1,5 +1,5 @@
 // id: ADR-0001
-// Proves rules 2, 3, 4, 7, 10, 13, 14, 15, 16, and 17 of docs/adr/ADR-0001.md: the check finds
+// Proves rules 2, 3, 4, 7, 10, 13, 14, 15, 16, 17, and 19 of docs/adr/ADR-0001.md: the check finds
 // each break of the contract and finds nothing in a file that follows it.
 import { describe, expect, it } from "vitest";
 import contract from "../src/contract.openapi.json" with { type: "json" };
@@ -210,6 +210,35 @@ describe("checkOpenApi rule 13: search", () => {
       "GET /search: has no query parameter q (ADR-0001 rule 13)",
       "GET /search: has no 400 answer for an empty q (ADR-0001 rule 13)",
       'GET /search 200 hits[]: does not require "href" (ADR-0001 rule 13)',
+    ]);
+  });
+});
+
+describe("checkOpenApi rule 19: linked persons", () => {
+  it("finds nothing when a subsystem links no persons", () => {
+    const doc = contractCopy();
+    delete doc.paths["/persons"];
+    delete doc.components.schemas.Health.properties.persons;
+    expect(texts(doc)).toEqual([]);
+  });
+
+  it("finds a health body with persons but no GET /persons", () => {
+    const doc = contractCopy();
+    delete doc.paths["/persons"];
+    expect(texts(doc)).toEqual([
+      'GET /persons: is missing, but GET /health has "persons" (ADR-0001 rule 19)',
+    ]);
+  });
+
+  it("finds a route without id, without 400, and a person without href", () => {
+    const doc = contractCopy();
+    doc.paths["/persons"].get.parameters = [];
+    delete doc.paths["/persons"].get.responses["400"];
+    doc.components.schemas.LinkedPerson.required = ["title", "text"];
+    expect(texts(doc)).toEqual([
+      "GET /persons: has no query parameter id (ADR-0001 rule 19)",
+      "GET /persons: has no 400 answer for a missing id (ADR-0001 rule 19)",
+      'GET /persons 200 persons[]: does not require "href" (ADR-0001 rule 19)',
     ]);
   });
 });

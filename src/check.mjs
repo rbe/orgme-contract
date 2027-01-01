@@ -23,7 +23,7 @@ const TOOL_FIELDS = ["name", "description", "method", "path", "kind"];
 
 /**
  * Returns one finding for each place where an OpenAPI document breaks rules
- * 2, 3, 4, 7, 13, 14, 15, 16, or 17 of the contract. An empty list means the document follows them.
+ * 2, 3, 4, 7, 13, 14, 15, 16, 17, or 19 of the contract. An empty list means the document follows them.
  * @param {Json} doc
  * @returns {Finding[]}
  */
@@ -40,6 +40,7 @@ export function checkOpenApi(doc) {
     ...checkOptionalRoute(doc, EXPORT_ROUTE),
     ...checkImportRoutes(doc),
     ...checkOptionalRoute(doc, TOOLS_ROUTE),
+    ...checkOptionalRoute(doc, PERSONS_ROUTE),
   ];
 }
 
@@ -183,6 +184,17 @@ const TIMELINE_ROUTE = {
   fields: TIMELINE_ITEM_FIELDS,
 };
 
+/** Rule 19: GET /persons takes id and answers the linked persons. @type {OptionalRoute} */
+const PERSONS_ROUTE = {
+  rule: 19,
+  path: "/persons",
+  flag: "persons",
+  query: ["id"],
+  badInput: "a missing id",
+  list: "persons",
+  fields: SEARCH_HIT_FIELDS,
+};
+
 /** Rule 15: GET /export takes path and answers the files of one record. @type {OptionalRoute} */
 const EXPORT_ROUTE = {
   rule: 15,
@@ -264,7 +276,7 @@ function checkImportRoutes(doc) {
 }
 
 /**
- * Rules 13, 14, 15, and 17: a health body with the flag of an optional route needs the
+ * Rules 13, 14, 15, 17, and 19: a health body with the flag of an optional route needs the
  * route, and the route takes its query parameters and answers its list.
  * @param {Json} doc @param {OptionalRoute} route @returns {Finding[]}
  */
@@ -300,7 +312,7 @@ function checkOptionalRoute(doc, route) {
 }
 
 /**
- * Rules 13, 14, 15, and 17: the 200 body of an optional route holds the list, and each
+ * Rules 13, 14, 15, 17, and 19: the 200 body of an optional route holds the list, and each
  * item requires the string fields of the rule.
  * @param {Json} doc @param {Json} operation @param {OptionalRoute} route @returns {Finding[]}
  */

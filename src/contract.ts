@@ -19,6 +19,8 @@ export interface Health {
   import?: boolean;
   /** Rule 17: true when the subsystem answers GET /tools. */
   tools?: boolean;
+  /** Rule 19: true when the subsystem answers GET /persons. */
+  persons?: boolean;
 }
 
 /** Rule 3: the body of every answer with a status of 400 or more. */
@@ -85,6 +87,30 @@ export interface TimelineItem {
 /** Rule 14: the body of GET /timeline. */
 export interface TimelineItems {
   items: TimelineItem[];
+}
+
+/** Rule 19: the route of the linked persons, with the id of a person of the shell in the query parameter id. */
+export const PERSONS_PATH = "/persons";
+
+/** Rule 19: the most records that GET /persons answers. */
+export const MAX_LINKED_PERSONS = 20;
+
+/** Rule 19: the most characters of the id of a person of the shell. */
+export const MAX_PERSON_ID = 200;
+
+/** Rule 19: one person of the subsystem that the owner linked to a person of the shell. */
+export interface LinkedPerson {
+  /** The name of the person in the subsystem. */
+  title: string;
+  /** What the subsystem holds about the person, in a few words. */
+  text: string;
+  /** The page of the person, relative to the mount place of the UI package. */
+  href: string;
+}
+
+/** Rule 19: the body of GET /persons. */
+export interface LinkedPersons {
+  persons: LinkedPerson[];
 }
 
 /** Rule 15: the route that gives the files of one record, with the record in the query parameter path. */
