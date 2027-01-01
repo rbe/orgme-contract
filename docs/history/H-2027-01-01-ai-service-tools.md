@@ -29,6 +29,7 @@ Rule 18 says how an app gets and calls the tools that the owner sets in the AI s
 `docs/adr/ADR-0001.md` rule 18, `src/contract.ts` (`AiToolAnswer`, `AI_MEMORY_DIR_VARIABLE`), and one test. The language skill is `r-node`.
 
 - Decided: an app gets at most 30 tools, as rule 17 says for a subsystem, because a small local model does not choose well among more. If wrong: the owner must switch a server off before the next one.
+- Decided: a tool of an MCP server at a host without a dot leaves `hosts` out, and its description starts with the host, because the pattern of rule 17 takes no such host and old versions of the shell check it. If wrong: a dialog that reads only `hosts` names no host.
 
 ## Review
 
