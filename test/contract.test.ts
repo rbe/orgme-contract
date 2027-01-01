@@ -53,11 +53,11 @@ describe("contract constants", () => {
     const ports = [...Object.values(SUBSYSTEM_PORTS), ...Object.values(ORGME_PORTS)];
     expect(new Set(ports).size).toBe(ports.length);
     expect(SUBSYSTEM_PORTS).toEqual({
-      odisee26: 8080,
+      odisee: 8080,
       erechnung: 8082,
       reelbox: 8787,
-      dashboard: 4173,
-      ernaehrung: 4174,
+      bookmarks: 4173,
+      foodie: 4174,
       emailtodisk: 8447,
       finance: 4176,
     });
