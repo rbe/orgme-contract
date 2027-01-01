@@ -33,4 +33,18 @@ Rule 18 says how an app gets and calls the tools that the owner sets in the AI s
 
 ## Review
 
-Not invoked yet.
+The six gates passed (`make gates TOOLS=host` in the cloud session). No test was skipped.
+
+- security: no listener and no secret in the diff. The external call needs the header, and `server/toolBox.test.ts` of `rbe/orgme-ai` shows the refusal.
+- privacy: no personal data in the diff.
+- ux-ui-design: does not apply, because there is no screen.
+- api-design: the agent `r-reviewer` read the added types. The answers `404` and `400` of a call were missing in the rule and are there now.
+- observability: does not apply, because nothing runs here.
+- performance: does not apply, because nothing reads data here.
+- Finding, fixed: a tool of an MCP server at `localhost` is external in the service, and rule 17 alone says the opposite. Rule 18 now names both exceptions.
+- Finding, fixed: the section `## Why` had no reason for the tools.
+- Left alone: `AiToolAnswer` is not in `src/contract.openapi.json`, like `AiStatus` before it, because that file holds the shapes of a subsystem, and `shared/openapi.json` of `rbe/orgme-ai` holds the shapes of the service.
+- plan: proven: the list has the form of rule 17, the test "takes a tool of the AI service, which rule 18 puts below /tools".
+- plan: proven: the types `AiToolAnswer` and `AI_MEMORY_DIR_VARIABLE` fit the service, the type check of `rbe/orgme-ai` with the commit of this branch.
+- plan: proven: the contract version stays 4, `make contract-check` of `rbe/orgme-ai` in its `make lint`.
+regression: none, this change fixes no fault.
