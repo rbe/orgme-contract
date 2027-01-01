@@ -376,11 +376,11 @@ export const TOKEN_FILE_NAME = "token";
 
 /** Rule 8: the fixed port of each subsystem. */
 export const SUBSYSTEM_PORTS = {
-  odisee26: 8080,
+  odisee: 8080,
   erechnung: 8082,
   reelbox: 8787,
-  dashboard: 4173,
-  ernaehrung: 4174,
+  bookmarks: 4173,
+  foodie: 4174,
   emailtodisk: 8447,
   finance: 4176,
 } as const;
