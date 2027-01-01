@@ -396,7 +396,7 @@
     "/persons": {
       "get": {
         "operationId": "linkedPersons",
-        "summary": "Rule 19, optional: the persons of the subsystem that the owner linked to one person of the shell, at most 20",
+        "summary": "Rule 19, optional: the persons of the subsystem that the owner linked to one person of the shell, ordered by title, at most 200",
         "parameters": [
           {
             "name": "id",
@@ -829,7 +829,7 @@
           "href": {
             "type": "string",
             "minLength": 1,
-            "description": "The page of the person, relative to the mount place of the UI package."
+            "description": "The page of the person, or else the page that lists the persons or their records, relative to the mount place of the UI package."
           }
         }
       },
@@ -839,7 +839,7 @@
         "properties": {
           "persons": {
             "type": "array",
-            "maxItems": 20,
+            "maxItems": 200,
             "items": {
               "$ref": "#/components/schemas/LinkedPerson"
             }

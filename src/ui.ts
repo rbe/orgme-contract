@@ -37,7 +37,7 @@ export interface SubsystemSend {
 
 /** Rule 9: a person that the owner keeps in the shell, as a page may offer it. */
 export interface ShellPerson {
-  /** The id in the shell. It stays when the owner renames the person. A subsystem stores it as the link (rule 19). */
+  /** The id in the shell. It stays when the owner renames the person. A subsystem stores it as the link (rule 19). It has 1 to 200 characters. */
   id: string;
   name: string;
   /** The page of the person in the shell, as a path that starts with "/". */
@@ -55,7 +55,7 @@ export interface SubsystemPageProps {
   language?: SubsystemLanguage;
   /** Set by a shell when the subsystem exports (rule 15) and another subsystem imports (rule 16). */
   sendTo?: SubsystemSend;
-  /** Set by a shell that keeps persons. A page stores a name or an id only after the owner picks the person. */
+  /** Set by a shell that keeps persons. A page stores the name, the id, or both only after the owner picks the person. */
   persons?: () => Promise<ShellPerson[]>;
 }
 

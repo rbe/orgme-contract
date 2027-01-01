@@ -92,8 +92,8 @@ export interface TimelineItems {
 /** Rule 19: the route of the linked persons, with the id of a person of the shell in the query parameter id. */
 export const PERSONS_PATH = "/persons";
 
-/** Rule 19: the most records that GET /persons answers. */
-export const MAX_LINKED_PERSONS = 20;
+/** Rule 19: the most persons that GET /persons answers. */
+export const MAX_LINKED_PERSONS = 200;
 
 /** Rule 19: the most characters of the id of a person of the shell. */
 export const MAX_PERSON_ID = 200;
@@ -104,7 +104,7 @@ export interface LinkedPerson {
   title: string;
   /** What the subsystem holds about the person, in a few words. */
   text: string;
-  /** The page of the person, relative to the mount place of the UI package. */
+  /** The page of the person, or else the page that lists the persons or their records, relative to the mount place of the UI package. */
   href: string;
 }
 
