@@ -18,6 +18,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | health | The route `GET /health`, which answers with the name, the program version, and the contract version. | `src/contract.openapi.json` |
 | job | Work that can take longer than one request; its start answers 202 with an id, and `GET /jobs/{id}` answers its state. | `src/contract.ts` |
 | linked person | A person of a subsystem that the owner linked to a person of the shell; the subsystem stores the id of that person (rule 19). | `src/contract.ts` |
+| login service | The program of `rbe/orgme-login` that signs the owner in; each app that runs on its own asks it whether a browser is signed in (rule 20). | `src/contract.ts` |
 | OrgMe | The shell of the subsystems, in `rbe/orgme`, which starts them in one pod and mounts their UI packages. | none |
 | pod | The Podman pod in which OrgMe starts the image of each subsystem, with `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` set. | none |
 | subsystem | A program in its own repository that the owner can use without OrgMe, and that follows the contract. | `src/contract.ts` |
