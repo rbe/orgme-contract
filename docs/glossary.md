@@ -17,7 +17,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | fixed port | The one loopback port of a subsystem, from the table of rule 8, so that no two subsystems in the pod use the same port. | `src/contract.ts` |
 | health | The route `GET /health`, which answers with the name, the program version, and the contract version. | `src/contract.openapi.json` |
 | job | Work that can take longer than one request; its start answers 202 with an id, and `GET /jobs/{id}` answers its state. | `src/contract.ts` |
-| OrgMe | The shell of the subsystems, in `rbe/finanzdesk`, which starts them in one pod and mounts their UI packages. | none |
+| OrgMe | The shell of the subsystems, in `rbe/orgme`, which starts them in one pod and mounts their UI packages. | none |
 | pod | The Podman pod in which OrgMe starts the image of each subsystem, with `ORGME_SUBSYSTEM_DIR` and `ORGME_TOKEN_FILE` set. | none |
 | subsystem | A program in its own repository that the owner can use without OrgMe, and that follows the contract. | `src/contract.ts` |
 | subsystem dir | The data folder of a subsystem in the pod, named by `ORGME_SUBSYSTEM_DIR`. | `src/contract.ts` |
