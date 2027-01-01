@@ -461,3 +461,26 @@ export const AI_ERROR_STATUS = {
   "provider-error": 502,
 } as const;
 export type AiErrorCode = keyof typeof AI_ERROR_STATUS;
+
+/** Rule 20: the login service. A browser uses address, and the server of an app uses serverAddress. */
+export const LOGIN_SERVICE = {
+  name: "login",
+  port: 8453,
+  address: "https://localhost:8453",
+  serverAddress: "https://host.containers.internal:8453",
+} as const;
+
+/** Rule 20: the variable that gives an app its client folder of the login service. */
+export const LOGIN_CLIENT_DIR_VARIABLE = "ORGME_LOGIN_CLIENT_DIR";
+
+/** Rule 20: the variable that replaces the address for the server of an app. */
+export const LOGIN_URL_VARIABLE = "ORGME_LOGIN_URL";
+
+/** Rule 20: the files in a client folder of the login service. */
+export const LOGIN_CLIENT_FILES = { secret: "secret", cert: "cert.pem" } as const;
+
+/** Rule 20: the two paths of an app for the sign-in. */
+export const LOGIN_PATHS = { start: "/login", callback: "/login/callback" } as const;
+
+/** Rule 20: for how long an app may keep the answer about a token. */
+export const LOGIN_ANSWER_SECONDS = 60;

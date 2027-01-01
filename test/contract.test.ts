@@ -9,6 +9,9 @@ import {
   AI_SERVICE,
   CONTRACT_VERSION,
   JOB_STATES,
+  LOGIN_ANSWER_SECONDS,
+  LOGIN_PATHS,
+  LOGIN_SERVICE,
   MAX_EXPORT_FILES,
   MAX_LINKED_PERSONS,
   MAX_PERSON_ID,
@@ -68,6 +71,19 @@ describe("contract constants", () => {
     expect(ports).not.toContain(AI_SERVICE.port);
     expect(Object.keys(SUBSYSTEM_PORTS)).not.toContain(AI_SERVICE.name);
     expect(AI_APPS).toEqual(["orgme", ...Object.keys(SUBSYSTEM_PORTS)]);
+  });
+
+  it("gives the login service a host and a port that no app has", () => {
+    const ports: number[] = [...Object.values(SUBSYSTEM_PORTS), ...Object.values(ORGME_PORTS)];
+    expect([...ports, AI_SERVICE.port]).not.toContain(LOGIN_SERVICE.port);
+    expect(new URL(LOGIN_SERVICE.address).hostname).toBe("localhost");
+    for (const address of [LOGIN_SERVICE.address, LOGIN_SERVICE.serverAddress])
+      expect(new URL(address).port).toBe(String(LOGIN_SERVICE.port));
+  });
+
+  it("lets a sign-out reach an app within a minute, on the two paths of the sign-in", () => {
+    expect(LOGIN_ANSWER_SECONDS).toBe(60);
+    expect(LOGIN_PATHS).toEqual({ start: "/login", callback: "/login/callback" });
   });
 
   it("answers every error code of the AI service with a status of 400 or more", () => {
