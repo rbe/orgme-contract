@@ -18,17 +18,14 @@ HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. make co
 # NODE_VERSION and NODE_IMAGE of node.mk. It carries PODMAN_NET_ARGS and
 # has its own host mode (TOOLS=host).
 
-# The command variables of the contract. NODE_SETUP, NODE_DEPS, and
-# VITEST_COVERAGE come from node.mk too.
+# The command variables of the contract. NODE_SETUP, NODE_DEPS,
+# VITEST_TEST, and VITEST_COVERAGE come from node.mk too.
 SETUP_CMD = $(NODE_SETUP)
 # build type-checks the package. There is no build output.
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm run build
-TEST_CMD = set -eu; \
-	$(NODE_DEPS); \
-	mkdir -p build/test-results build/coverage; \
-	$(NODE) npm test -- --coverage --reporter=default --reporter=json --outputFile.json=build/test-results/results.json
+TEST_CMD = $(VITEST_TEST)
 FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --check .
 FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- prettier --write .
 LINT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- eslint .
