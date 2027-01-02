@@ -61,7 +61,7 @@ describe("contract constants", () => {
       reelbox: 8787,
       bookmarks: 4173,
       foodie: 4174,
-      emailtodisk: 8447,
+      argos: 8447,
       finance: 4176,
     });
   });
